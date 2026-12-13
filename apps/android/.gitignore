@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.kotlin/
+captures/
+*.apk
+*.aab
+# Real environment values stay local; only the example is committed.
+config/*.properties
+!config/example.properties

@@ -1,0 +1,46 @@
+# OS / editors
+.DS_Store
+*.swp
+*.log
+.history/
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Dart / Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+**/doc/api/
+app.*.symbols
+app.*.map.json
+.widget_preview/
+
+# Android
+**/android/app/debug
+**/android/app/profile
+**/android/app/release
+**/android/local.properties
+**/android/key.properties
+*.jks
+*.keystore
+
+# Environment files: keep only the example. Never commit real values.
+.env
+.env.*
+**/env/*.json
+!**/env/example.json
+
+# Node / CDK (backend and infra)
+node_modules/
+cdk.out/
+*.tsbuildinfo
+
+# Local helper scripts (machine-specific paths) and tooling
+prototypes/_docxbuild/
+prototypes/_pptxbuild/
+prototypes/build_report.py

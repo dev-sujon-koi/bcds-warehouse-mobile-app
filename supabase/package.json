@@ -1,0 +1,7 @@
+{
+  "name": "bcds-wms-supabase",
+  "private": true,
+  "type": "module",
+  "scripts": { "migrate": "node apply.mjs" },
+  "dependencies": { "pg": "^8.16.0" }
+}

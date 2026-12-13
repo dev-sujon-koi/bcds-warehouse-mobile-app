@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Handheld app (Kotlin) - test, lint, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # allTests covers the shared (multiplatform) modules; test covers :app and :core:database.
+      - name: Unit tests (JVM + Robolectric)
+        run: ./gradlew test allTests --continue
+
+      - name: Android Lint
+        run: ./gradlew lintDebug
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: apps/android/**/build/reports/tests/
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bcds-wms-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  ios:
+    name: iPhone app (Compose Multiplatform) - build for simulator
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The Xcode build phase runs Gradle to build the Shared framework first.
+      - name: Build iOS app (simulator, unsigned)
+        working-directory: apps/ios
+        run: >
+          xcodebuild -project iosApp.xcodeproj -target iosApp
+          -configuration Debug -sdk iphonesimulator
+          CODE_SIGNING_ALLOWED=NO build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bcds-wms-ios-simulator-app
+          path: apps/ios/build/Debug-iphonesimulator/*.app
+          retention-days: 14
+
+  admin-web:
+    name: Admin portal (Flutter Web) - analyze, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies (Dart workspace)
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed apps/admin_web packages/core
+
+      - name: Analyze
+        run: flutter analyze --fatal-infos
+
+      - name: Test
+        run: |
+          (cd packages/core && flutter test)
+          (cd apps/admin_web && flutter test)
+
+      - name: Build web
+        working-directory: apps/admin_web
+        run: flutter build web --release

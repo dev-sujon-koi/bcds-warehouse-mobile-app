@@ -1,0 +1,13 @@
+name: bcds_wms_workspace
+description: BCDS WMS Dart workspace (admin web portal and shared Dart package). Not a runnable package.
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+workspace:
+  - apps/admin_web
+  - packages/core
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

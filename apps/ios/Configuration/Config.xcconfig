@@ -1,0 +1,8 @@
+// Set TEAM_ID to your Apple Developer team ID to run on a real iPhone.
+// The simulator needs no team.
+TEAM_ID=
+
+APP_NAME=BCDS WMS
+BUNDLE_ID=com.bcds.wms
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=0.1.0

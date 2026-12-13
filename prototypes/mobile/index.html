@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BCDS WMS — Handheld prototype</title>
+  <link rel="stylesheet" href="css/app.css">
+  <style>
+    body {
+      background: #0b1220;
+      min-height: 100%;
+    }
+    .studio {
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+      padding: 28px;
+    }
+    .rail {
+      width: 280px;
+      color: #e8eef6;
+      background: #121a2b;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 22px 16px 16px;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.28);
+    }
+    .rail h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.03em; }
+    .rail p { margin: 0 0 8px; color: #b7c5d6; font-size: 14px; line-height: 1.45; }
+    .rail .label {
+      margin: 14px 4px 4px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8ea0b5;
+    }
+    .rail button {
+      appearance: none;
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: #dbe7f5;
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    .rail button:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .rail button.active {
+      background: rgba(21, 101, 192, 0.28);
+      color: #fff;
+      box-shadow: inset 3px 0 0 #64b5f6;
+    }
+    .rail button:focus-visible {
+      box-shadow: inset 0 0 0 2px #64b5f6;
+    }
+    .hint {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 13px;
+      color: #9fb0c4;
+      line-height: 1.55;
+    }
+    .hint code {
+      display: block;
+      color: #fff;
+      white-space: nowrap;
+    }
+    .device {
+      width: 390px; height: 844px;
+      border-radius: 40px;
+      border: 12px solid #111827;
+      background: #eef3f8;
+      box-shadow: 0 40px 90px rgba(0,0,0,0.45);
+      overflow: hidden;
+      animation: deviceIn 0.6s cubic-bezier(0.22, 0.8, 0.24, 1);
+    }
+    .device iframe {
+      width: 100%; height: 100%; border: 0; background: #eef3f8;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .device.out iframe { opacity: 0; transform: translateX(12px); }
+    @keyframes deviceIn {
+      from { opacity: 0; transform: translateY(18px) scale(0.98); }
+      to { opacity: 1; transform: none; }
+    }
+    @media (max-width: 820px) {
+      .rail { display: none; }
+      .studio { padding: 0; }
+      .device { width: 100%; height: 100vh; border: 0; border-radius: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio">
+    <aside class="rail">
+      <h1>BCDS WMS</h1>
+      <p>Handheld prototype. Each screen is its own file and eases in when you open it.</p>
+      <div class="label">Access</div>
+      <button data-screen="login" class="active">Sign in</button>
+      <button data-screen="mfa">Verification</button>
+      <button data-screen="lockout">Lockout</button>
+      <button data-screen="home">Home</button>
+      <div class="label">Floor</div>
+      <button data-screen="inbound">Inbound list</button>
+      <button data-screen="receipt">Goods receipt</button>
+      <button data-screen="search">Search and locate</button>
+      <button data-screen="stocktake">Stocktake</button>
+      <button data-screen="review">Variance review</button>
+      <div class="label">Device</div>
+      <button data-screen="sync">Sync queue</button>
+      <button data-screen="alerts">Alerts</button>
+      <button data-screen="scanner">Scanner test panel</button>
+      <button data-screen="settings">Settings</button>
+      <div class="hint">Demo sign-in
+        <code>worker@bcds.com.au</code>
+        password <code>warehouse</code>
+        any 6-digit code except <code>000000</code>
+      </div>
+    </aside>
+    <div class="device" id="device">
+      <iframe id="frame" title="BCDS WMS handheld" src="screens/login.html"></iframe>
+    </div>
+  </div>
+  <script src="js/store.js"></script>
+  <script>
+    const frame = document.getElementById("frame");
+    const device = document.getElementById("device");
+    const buttons = document.querySelectorAll(".rail button");
+
+    function openScreen(name) {
+      if (name !== "login" && name !== "mfa" && name !== "lockout" && !Store.get().user) {
+        Store.save({ user: "Floor worker" });
+      }
+      buttons.forEach(function (b) {
+        b.classList.toggle("active", b.dataset.screen === name);
+      });
+      device.classList.add("out");
+      setTimeout(function () {
+        frame.src = "screens/" + name + ".html";
+      }, 180);
+    }
+
+    frame.addEventListener("load", function () { device.classList.remove("out"); });
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () { openScreen(b.dataset.screen); });
+    });
+    window.addEventListener("message", function (event) {
+      const data = event.data || {};
+      if (data.type === "bcds-nav" && data.url) {
+        buttons.forEach(function (b) {
+          b.classList.toggle("active", b.dataset.screen === data.screen);
+        });
+        device.classList.add("out");
+        setTimeout(function () { frame.src = data.url; }, 180);
+      }
+      if (data.type === "bcds-screen") {
+        buttons.forEach(function (b) {
+          b.classList.toggle("active", b.dataset.screen === data.screen);
+        });
+      }
+    });
+  </script>
+</body>
+</html>
