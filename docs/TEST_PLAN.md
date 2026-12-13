@@ -23,6 +23,23 @@ at the end of milestone **M1 (2026-11-04)**.
 | TC-10 | Excel report Lambda rows | *(M4, Jest)* | One row per item with expected, counted, variance, status, user and time | Not yet run (M4) |
 | TC-11 | Admin-only route protection | *(M7)* | Standard users are redirected away from admin routes | Not yet run (M7) |
 
+### 1.1 Shops and reports (added 2026-12-13)
+
+Run with `./gradlew :feature:shops:testAndroidHostTest :shared:testAndroidHostTest`.
+Tests fix "today" to Thursday 10 Dec 2026 so the weekly figures are stable.
+
+| ID | Purpose | Steps | Expected result | Actual result |
+|---|---|---|---|---|
+| TC-12 | Warehouse overview | Open Shops from Home | Overview shows 5 shops, 17 products, units scanned and left, orders done today / this week / open | **Pass** |
+| TC-13 | Shop details | Tap a shop | Section, contact, every product with expected / scanned / left, and the shop's orders | **Pass** |
+| TC-14 | Scan products in a shop | Press "+ Scan", type a barcode, or scan with the scanner | Product's scanned count goes up by 1 and the shop's totals follow | **Pass** |
+| TC-15 | RFID tag counted once | Read the same tag twice | Second read says "already counted"; count goes up once | **Pass** |
+| TC-16 | Product from another shop | Scan a product that belongs to a different shop | "Belongs to <shop>. Not counted here."; no count changes | **Pass** |
+| TC-17 | Orders done day by day this week | Open Reports → Summary | Monday–Sunday bars with orders done per day; future days show "–"; last week's orders excluded | **Pass** |
+| TC-18 | Summary report of all shops | Open Reports → Summary | One row per shop (products, scanned/expected, left, orders this week) and a total row | **Pass** |
+| TC-19 | Product details by shop | Open Reports → Products by shop | Every product per shop with bin, expected, scanned, left and status | **Pass** |
+| TC-20 | Mark an order done | Press "Mark done" on an open order | Order dated today; done-this-week and today counts go up, open count goes down | **Pass** |
+
 ## 2. Supporting tests
 
 | ID | File | What it checks | Result |
@@ -62,6 +79,13 @@ at the end of milestone **M1 (2026-11-04)**.
 | WT-SCN-01 | `mobile/test/features/scanner_debug_screen_test.dart` | Barcode scan appears in the log | Pass |
 | WT-SCN-02 | same | Typed code saved as a text scan | Pass |
 | WT-SCN-03 | same | Holding the trigger counts 5 tags once each over 50 raw reads | Pass |
+| UT-SHP-01 | `feature/shops/.../DayTest.kt` | Calendar maths: dates round-trip, weekdays, Monday–Sunday weeks | Pass |
+| UT-SHP-02 | `feature/shops/.../WarehouseRepositoryTest.kt` | Overview and per-shop totals; scanned never counts extras as progress | Pass |
+| UT-SHP-03 | same | Orders per day this week; last week excluded; completing twice keeps the first date | Pass |
+| UT-SHP-04 | same | Barcode/SKU scans count every time; RFID tags once; unknown and wrong-shop codes change nothing | Pass |
+| WT-SHP-01 | `feature/shops/.../ShopScreensTest.kt` | Shops list, shop details, "+ Scan", typed and hardware scans, Mark done | Pass |
+| WT-SHP-02 | same | Reports: day-by-day orders, all-shops table, products-by-shop tab | Pass |
+| WT-NAV-01 | `shared/.../BcdsNavHostTest.kt` | Home → Shops → shop details, and Home → Reports | Pass |
 | WT-ADM-01 | `admin_web/test/admin_app_test.dart` | Admin portal starts on the landing page | Pass |
 
 ## 3. Manual checks

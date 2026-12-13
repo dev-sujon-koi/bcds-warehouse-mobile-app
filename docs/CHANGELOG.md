@@ -4,6 +4,23 @@ All notable changes to BCDS WMS. Format: [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+### Shops and reports – 2026-12-13
+
+#### Added
+- `feature:shops` module, with Home tiles **Shops** and **Reports**.
+- Shops: a warehouse overview (shops, products, units scanned and left,
+  orders done today and this week) and a list of every shop.
+- Shop details: section and contact, each product's expected, scanned and
+  left counts, scanning by "+ Scan", typed code or the scanner, and the
+  shop's orders with "Mark done". RFID tags count once; products from
+  another shop are flagged and not counted.
+- Reports: a summary of all shops, orders done day by day (Monday to
+  Sunday) this week, and every product's details grouped by shop.
+- Tests: TC-12 to TC-20 in the test plan (23 new unit and screen tests).
+
+Data is demo data held in memory, like the other floor screens, until the
+Supabase tables are added.
+
 ### Android + iOS (Kotlin Multiplatform) – 2026-12-09
 
 #### Added

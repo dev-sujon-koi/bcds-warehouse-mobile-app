@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.filled.MoveToInbox
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +54,8 @@ fun HomeScreen(
     onOpenSync: (() -> Unit)? = null,
     onOpenAlerts: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
+    onOpenShops: (() -> Unit)? = null,
+    onOpenReports: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -97,6 +101,8 @@ fun HomeScreen(
             item { HomeTile(Icons.Filled.MoveToInbox, "Inbound", onClick = onOpenInbound) }
             item { HomeTile(Icons.Filled.Radar, "Search", onClick = onOpenSearch) }
             item { HomeTile(Icons.Filled.Inventory2, "Stocktake", onClick = onOpenStocktake) }
+            item { HomeTile(Icons.Filled.Store, "Shops", onClick = onOpenShops) }
+            item { HomeTile(Icons.Filled.Assessment, "Reports", onClick = onOpenReports) }
             item { HomeTile(Icons.Filled.LocalShipping, "Outbound", onClick = null) }
             if (onOpenSync != null) item { HomeTile(Icons.Filled.Sync, "Sync", onClick = onOpenSync) }
             if (onOpenAlerts != null) item { HomeTile(Icons.Filled.Notifications, "Alerts", onClick = onOpenAlerts) }

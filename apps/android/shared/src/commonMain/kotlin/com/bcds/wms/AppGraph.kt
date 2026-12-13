@@ -6,6 +6,7 @@ import com.bcds.wms.core.data.session.SessionManager
 import com.bcds.wms.core.data.settings.SettingsStore
 import com.bcds.wms.core.data.settings.UserPreferences
 import com.bcds.wms.feature.floor.FloorRepository
+import com.bcds.wms.feature.shops.WarehouseRepository
 import com.bcds.wms.scanner.ScannerService
 import com.bcds.wms.scanner.mock.MockScannerService
 import kotlinx.coroutines.CoroutineScope
@@ -47,4 +48,7 @@ class AppGraph(
     val preferences = UserPreferences(settingsStore)
 
     val floor = FloorRepository()
+
+    /** Shops in the warehouse, their products and orders, for the shop screens and reports. */
+    val warehouse = WarehouseRepository()
 }

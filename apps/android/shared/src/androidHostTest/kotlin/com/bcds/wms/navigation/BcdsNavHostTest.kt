@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bcds.wms.AppGraph
@@ -45,5 +46,28 @@ class BcdsNavHostTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Scanner test panel"))
 
         compose.onNodeWithText("Scanner test panel").assertExists()
+    }
+
+    @Test
+    fun `Shops tile opens the shops section and a shop's details`() {
+        compose.setContent { BcdsTheme { BcdsNavHost(graph, showDebugTools = false) } }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Shops"))
+        compose.onNodeWithText("Shops").performClick()
+
+        compose.onNodeWithText("Warehouse overview").assertExists()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("City Sports", substring = true))
+        compose.onNodeWithText("City Sports", substring = true).performClick()
+
+        compose.onNodeWithText("Section C · Bays 9-12").assertExists()
+    }
+
+    @Test
+    fun `Reports tile opens the summary report`() {
+        compose.setContent { BcdsTheme { BcdsNavHost(graph, showDebugTools = false) } }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Reports"))
+        compose.onNodeWithText("Reports").performClick()
+
+        compose.onNodeWithText("Summary").assertExists()
+        compose.onNodeWithText("Products by shop").assertExists()
     }
 }

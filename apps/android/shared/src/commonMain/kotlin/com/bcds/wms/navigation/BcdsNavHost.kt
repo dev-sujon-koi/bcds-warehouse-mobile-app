@@ -18,6 +18,9 @@ import com.bcds.wms.feature.floor.SettingsRoute
 import com.bcds.wms.feature.floor.StocktakeRoute
 import com.bcds.wms.feature.floor.SyncRoute
 import com.bcds.wms.feature.home.HomeScreen
+import com.bcds.wms.feature.shops.ReportsRoute
+import com.bcds.wms.feature.shops.ShopDetailRoute
+import com.bcds.wms.feature.shops.ShopsRoute
 import com.bcds.wms.feature.scannerdebug.ScannerDebugRoute
 import kotlinx.serialization.Serializable
 
@@ -53,6 +56,15 @@ data object AlertsDestination
 
 @Serializable
 data object SettingsDestination
+
+@Serializable
+data object ShopsDestination
+
+@Serializable
+data class ShopDetailDestination(val shopId: String)
+
+@Serializable
+data object ReportsDestination
 
 /**
  * The app's navigation graph.
@@ -92,6 +104,8 @@ fun BcdsNavHost(
                 onOpenSync = { navController.navigate(SyncDestination) },
                 onOpenAlerts = { navController.navigate(AlertsDestination) },
                 onOpenSettings = { navController.navigate(SettingsDestination) },
+                onOpenShops = { navController.navigate(ShopsDestination) },
+                onOpenReports = { navController.navigate(ReportsDestination) },
             )
         }
         composable<ScannerDebugDestination> {
@@ -143,6 +157,25 @@ fun BcdsNavHost(
         }
         composable<AlertsDestination> {
             AlertsRoute(repository = graph.floor, onBack = { navController.popBackStack() })
+        }
+        composable<ShopsDestination> {
+            ShopsRoute(
+                repository = graph.warehouse,
+                onBack = { navController.popBackStack() },
+                onOpenShop = { navController.navigate(ShopDetailDestination(it)) },
+                onOpenReports = { navController.navigate(ReportsDestination) },
+            )
+        }
+        composable<ShopDetailDestination> { entry ->
+            ShopDetailRoute(
+                repository = graph.warehouse,
+                shopId = entry.toRoute<ShopDetailDestination>().shopId,
+                onBack = { navController.popBackStack() },
+                scans = graph.scanner.scans,
+            )
+        }
+        composable<ReportsDestination> {
+            ReportsRoute(repository = graph.warehouse, onBack = { navController.popBackStack() })
         }
         composable<SettingsDestination> {
             SettingsRoute(

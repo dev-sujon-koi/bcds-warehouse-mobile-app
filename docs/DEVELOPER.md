@@ -61,6 +61,7 @@ scanner/mock             MockScannerService for the emulator and tests (pure Kot
 feature/auth             Login and MFA screens
 feature/home             Home screen
 feature/floor            Inbound, search, stocktake, sync, alerts and settings screens
+feature/shops            Shops in the warehouse, shop details and scanning, summary and product reports
 feature/scannerdebug     Debug-only scanner test panel
 build-logic/convention   Gradle convention plugins shared by all modules
 ```

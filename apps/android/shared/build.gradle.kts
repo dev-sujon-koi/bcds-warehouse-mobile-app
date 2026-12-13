@@ -27,6 +27,7 @@ kotlin {
             implementation(project(":feature:home"))
             implementation(project(":feature:scannerdebug"))
             implementation(project(":feature:floor"))
+            implementation(project(":feature:shops"))
             implementation(libs.jb.navigation.compose)
             implementation(libs.jb.lifecycle.runtime.compose)
             implementation(libs.jb.lifecycle.viewmodel.compose)

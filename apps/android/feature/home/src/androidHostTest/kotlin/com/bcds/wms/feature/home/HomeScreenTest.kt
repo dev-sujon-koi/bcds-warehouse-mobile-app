@@ -33,7 +33,7 @@ class HomeScreenTest {
     fun `shows the module tiles`() {
         show()
         compose.onNodeWithText("BCDS WMS").assertExists()
-        listOf("Inbound", "Search", "Stocktake", "Outbound").forEach {
+        listOf("Inbound", "Search", "Stocktake", "Shops", "Reports", "Outbound").forEach {
             // The grid is lazy: tiles below the fold exist only once scrolled to.
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(it))
             compose.onNodeWithText(it).assertExists()
