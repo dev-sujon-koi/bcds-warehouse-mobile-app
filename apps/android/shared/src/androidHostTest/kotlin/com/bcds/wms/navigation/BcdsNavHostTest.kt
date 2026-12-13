@@ -58,7 +58,7 @@ class BcdsNavHostTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("City Sports", substring = true))
         compose.onNodeWithText("City Sports", substring = true).performClick()
 
-        compose.onNodeWithText("Section C · Bays 9-12").assertExists()
+        compose.onNodeWithText("Shop details").assertExists()
     }
 
     @Test

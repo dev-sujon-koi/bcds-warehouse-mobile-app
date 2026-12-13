@@ -2,31 +2,23 @@ package com.bcds.wms.feature.shops
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,13 +30,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bcds.wms.core.designsystem.component.BcdsCard
+import com.bcds.wms.core.designsystem.component.BcdsOutlinedButton
+import com.bcds.wms.core.designsystem.component.BcdsProgressBar
+import com.bcds.wms.core.designsystem.component.BcdsScreen
+import com.bcds.wms.core.designsystem.component.IconBadge
+import com.bcds.wms.core.designsystem.component.KeyValueRow
+import com.bcds.wms.core.designsystem.component.MetricRow
+import com.bcds.wms.core.designsystem.component.PillTone
+import com.bcds.wms.core.designsystem.component.RowDivider
+import com.bcds.wms.core.designsystem.component.ScreenPadding
+import com.bcds.wms.core.designsystem.component.SectionHeader
+import com.bcds.wms.core.designsystem.component.StatusPill
 import com.bcds.wms.core.designsystem.component.VarianceBadge
+import com.bcds.wms.core.designsystem.component.grouped
+import com.bcds.wms.core.designsystem.theme.BcdsTheme
 import com.bcds.wms.core.model.VarianceStatus
 import com.bcds.wms.scanner.ScanEvent
 import kotlinx.coroutines.flow.Flow
@@ -64,36 +70,15 @@ class ShopsViewModel(private val repository: WarehouseRepository) : ViewModel() 
     fun completeOrder(orderId: String) = repository.completeOrder(orderId)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Where a shop's scanning stands, as a status pill. */
 @Composable
-internal fun ShopsScaffold(title: String, subtitle: String, onBack: () -> Unit, content: @Composable () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(title)
-                        Text(subtitle, style = MaterialTheme.typography.bodySmall)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) { content() }
+internal fun ProgressPill(shop: ShopSummary) {
+    when {
+        shop.leftUnits == 0 -> StatusPill("Completed", PillTone.Positive)
+        shop.scannedUnits == 0 -> StatusPill("Not started", PillTone.Neutral)
+        else -> StatusPill("In progress", PillTone.Info)
     }
 }
-
-private val ListPadding = PaddingValues(16.dp)
 
 /** The shops section: the warehouse at a glance, then every shop. */
 @Composable
@@ -106,31 +91,43 @@ fun ShopsRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val summary = remember(state) { state.summary(viewModel.today()) }
-    ShopsScaffold("Shops", "${summary.shopCount} shops in the warehouse", onBack) {
-        LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    BcdsScreen("Shops", "${summary.shopCount} shops in the warehouse", onBack) {
+        LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { WarehouseOverviewCard(summary) }
             item {
-                OutlinedButton(onClick = onOpenReports, modifier = Modifier.fillMaxWidth()) { Text("Open reports") }
+                BcdsOutlinedButton(
+                    onClick = onOpenReports,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Filled.Assessment, contentDescription = null)
+                    Text("  Open reports")
+                }
             }
-            item { Text("Shops", style = MaterialTheme.typography.titleLarge) }
+            item { SectionHeader("Shops", trailing = "${summary.shopCount} total") }
             items(summary.shops, key = { it.shop.id }) { shop ->
-                Card(onClick = { onOpenShop(shop.shop.id) }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(shop.shop.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Text("${percent(shop.progress)}%", color = MaterialTheme.colorScheme.primary)
+                BcdsCard(onClick = { onOpenShop(shop.shop.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Filled.Store)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(shop.shop.name, style = MaterialTheme.typography.titleMedium)
+                            Text(shop.shop.section, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(shop.shop.section, style = MaterialTheme.typography.bodySmall)
-                        LinearProgressIndicator(progress = { shop.progress }, modifier = Modifier.fillMaxWidth())
-                        Text(
-                            "${shop.productLines} products · ${shop.scannedUnits} of ${shop.expectedUnits} units scanned · ${shop.leftUnits} left",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Text(
-                            "Orders: ${shop.ordersDoneThisWeek} done this week · ${shop.openOrders} open",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        ProgressPill(shop)
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BcdsProgressBar(shop.progress, Modifier.weight(1f))
+                        Text("  ${percent(shop.progress)}%", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Text(
+                        "${shop.productLines} products · ${shop.scannedUnits.grouped()} of ${shop.expectedUnits.grouped()} units scanned · ${shop.leftUnits.grouped()} left",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "Orders: ${shop.ordersDoneThisWeek} done this week · ${shop.openOrders} open",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -140,38 +137,29 @@ fun ShopsRoute(
 /** Shops, products, scanning progress and orders for the whole warehouse. */
 @Composable
 internal fun WarehouseOverviewCard(summary: WarehouseSummary) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Warehouse overview", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth()) {
-                Stat("Shops", summary.shopCount.toString(), Modifier.weight(1f))
-                Stat("Products", summary.productLines.toString(), Modifier.weight(1f))
-                Stat("Scanned", summary.scannedUnits.toString(), Modifier.weight(1f))
-                Stat("Left", summary.leftUnits.toString(), Modifier.weight(1f))
-            }
-            LinearProgressIndicator(progress = { summary.progress }, modifier = Modifier.fillMaxWidth())
-            Text(
-                "${percent(summary.progress)}% of ${summary.expectedUnits} units scanned · " +
-                    "${summary.linesLeft} of ${summary.productLines} products still to scan",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                "Orders done: ${summary.ordersDoneToday} today · ${summary.ordersDoneThisWeek} this week · " +
-                    "${summary.openOrders} open",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.bodySmall)
+    BcdsCard {
+        Text("Warehouse overview", style = MaterialTheme.typography.titleMedium)
+        MetricRow(
+            listOf(
+                "Shops" to summary.shopCount.toString(),
+                "Products" to summary.productLines.toString(),
+                "Scanned" to summary.scannedUnits.grouped(),
+                "Left" to summary.leftUnits.grouped(),
+            ),
+        )
+        BcdsProgressBar(summary.progress)
+        Text(
+            "${percent(summary.progress)}% of ${summary.expectedUnits.grouped()} units scanned · " +
+                "${summary.linesLeft} of ${summary.productLines} products still to scan",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        RowDivider()
+        Text(
+            "Orders done: ${summary.ordersDoneToday} today · ${summary.ordersDoneThisWeek} this week · " +
+                "${summary.openOrders} open",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -193,7 +181,7 @@ fun ShopDetailRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val shop = state.shop(shopId)
     if (shop == null) {
-        ShopsScaffold("Shop", shopId, onBack) { Text("This shop is not on the device.", Modifier.padding(16.dp)) }
+        BcdsScreen("Shop", shopId, onBack) { Text("This shop is not on the device.", Modifier.padding(16.dp)) }
         return
     }
     LaunchedEffect(shopId, scans) { scans.collect { viewModel.scanCode(shopId, it.code) } }
@@ -204,36 +192,46 @@ fun ShopDetailRoute(
     val orders = state.ordersOf(shopId).sortedWith(compareBy<ShopOrder> { it.done }.thenByDescending { it.completedOn ?: it.placedOn })
     var code by rememberSaveable { mutableStateOf("") }
 
-    ShopsScaffold(shop.name, shop.section, onBack) {
-        LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var showAllDone by rememberSaveable { mutableStateOf(false) }
+    val open = orders.filter { !it.done }
+    val done = orders.filter { it.done }
+    val shownOrders = open + if (showAllDone) done else done.take(5)
+
+    BcdsScreen(shop.name, shop.section, onBack) {
+        LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Contact: ${shop.contact}", style = MaterialTheme.typography.bodySmall)
-                        Row(Modifier.fillMaxWidth()) {
-                            Stat("Products", summary.productLines.toString(), Modifier.weight(1f))
-                            Stat("Scanned", summary.scannedUnits.toString(), Modifier.weight(1f))
-                            Stat("Left", summary.leftUnits.toString(), Modifier.weight(1f))
-                            Stat("Done", "${summary.linesComplete}/${summary.productLines}", Modifier.weight(1f))
-                        }
-                        LinearProgressIndicator(progress = { summary.progress }, modifier = Modifier.fillMaxWidth())
-                        Text(
-                            "${summary.scannedUnits} of ${summary.expectedUnits} units scanned" +
-                                if (summary.extraUnits > 0) " · ${summary.extraUnits} extra found" else "",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                BcdsCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Shop details", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        ProgressPill(summary)
                     }
+                    KeyValueRow("Section", shop.section)
+                    KeyValueRow("Contact", shop.contact)
+                    RowDivider()
+                    MetricRow(
+                        listOf(
+                            "Products" to summary.productLines.toString(),
+                            "Scanned" to summary.scannedUnits.grouped(),
+                            "Left" to summary.leftUnits.grouped(),
+                            "Done" to "${summary.linesComplete}/${summary.productLines}",
+                        ),
+                    )
+                    BcdsProgressBar(summary.progress)
+                    Text(
+                        "${summary.scannedUnits.grouped()} of ${summary.expectedUnits.grouped()} units scanned" +
+                            if (summary.extraUnits > 0) " · ${summary.extraUnits} extra found" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
+            item { SectionHeader("Scan products") }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Scan products", style = MaterialTheme.typography.titleLarge)
+                BcdsCard {
                     Text(
                         "Pull the trigger, or type a barcode, SKU or RFID tag.",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -254,47 +252,75 @@ fun ShopDetailRoute(
                                 code = ""
                             },
                             enabled = code.isNotBlank(),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.heightIn(min = 52.dp),
                         ) { Text("Add") }
                     }
                     state.lastScan[shopId]?.let { ScanMessage(it) }
                 }
             }
-            item { Text("Products (${products.size})", style = MaterialTheme.typography.titleLarge) }
+            item { SectionHeader("Products", trailing = "${products.size} items") }
             items(products, key = { "p-${it.sku}" }) { product ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(product.name, style = MaterialTheme.typography.titleMedium)
-                                Text("${product.sku} · bin ${product.bin} · ${product.barcode}", style = MaterialTheme.typography.bodySmall)
-                            }
-                            VarianceBadge(VarianceStatus.of(product.expected, product.scanned))
+                BcdsCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(product.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${product.sku} · bin ${product.bin}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                product.barcode,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Expected ${product.expected} · scanned ${product.scanned} · left ${product.left}")
-                            OutlinedButton(
-                                onClick = { viewModel.scanProduct(shopId, product.sku) },
-                                modifier = Modifier.semantics { contentDescription = "Scan one ${product.name}" },
-                            ) { Text("+ Scan") }
+                        VarianceBadge(VarianceStatus.of(product.expected, product.scanned))
+                    }
+                    RowDivider()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Expected ${product.expected} · scanned ${product.scanned} · left ${product.left}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        BcdsOutlinedButton(
+                            onClick = { viewModel.scanProduct(shopId, product.sku) },
+                            modifier = Modifier.semantics { contentDescription = "Scan one ${product.name}" },
+                        ) { Text("+ Scan") }
+                    }
+                }
+            }
+            item {
+                SectionHeader("Orders", trailing = "${summary.ordersDoneThisWeek} done this week · ${summary.openOrders} open")
+            }
+            items(shownOrders, key = { "o-${it.id}" }) { order ->
+                BcdsCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${order.id} · ${order.items} items", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                order.completedOn?.let { "Done ${it.label}" } ?: "Open · placed ${order.placedOn.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (order.done) {
+                            StatusPill("Completed", PillTone.Positive)
+                        } else {
+                            Button(onClick = { viewModel.completeOrder(order.id) }, shape = MaterialTheme.shapes.medium) { Text("Mark done") }
                         }
                     }
                 }
             }
-            item { Text("Orders (${summary.ordersDoneThisWeek} done this week · ${summary.openOrders} open)", style = MaterialTheme.typography.titleLarge) }
-            items(orders, key = { "o-${it.id}" }) { order ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("${order.id} · ${order.items} items", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                order.completedOn?.let { "Done ${it.label}" } ?: "Open · placed ${order.placedOn.label}",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        if (!order.done) {
-                            Button(onClick = { viewModel.completeOrder(order.id) }) { Text("Mark done") }
-                        }
-                    }
+            if (done.size > 5) {
+                item {
+                    BcdsOutlinedButton(
+                        onClick = { showAllDone = !showAllDone },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (showAllDone) "Show recent only" else "Show all ${done.size} completed orders") }
                 }
             }
         }
@@ -303,13 +329,20 @@ fun ShopDetailRoute(
 
 @Composable
 private fun ScanMessage(result: ScanResult) {
-    val colors = MaterialTheme.colorScheme
-    val (text, isError) = when (result) {
+    val (text, tone) = when (result) {
         is ScanResult.Counted ->
-            "Counted ${result.product.name}: ${result.product.scanned} of ${result.product.expected}" to false
-        is ScanResult.AlreadyCounted -> "Tag ${result.code} was already counted for ${result.product.name}" to false
-        is ScanResult.WrongShop -> "${result.product.name} belongs to ${result.owner.name}. Not counted here." to true
-        is ScanResult.Unknown -> "No product with code ${result.code}" to true
+            "Counted ${result.product.name}: ${result.product.scanned} of ${result.product.expected}" to PillTone.Positive
+        is ScanResult.AlreadyCounted -> "Tag ${result.code} was already counted for ${result.product.name}" to PillTone.Neutral
+        is ScanResult.WrongShop -> "${result.product.name} belongs to ${result.owner.name}. Not counted here." to PillTone.Negative
+        is ScanResult.Unknown -> "No product with code ${result.code}" to PillTone.Negative
     }
-    Text(text, color = if (isError) colors.error else colors.primary, style = MaterialTheme.typography.bodyMedium)
+    val colors = MaterialTheme.colorScheme
+    val color = when (tone) {
+        PillTone.Negative -> colors.error
+        PillTone.Positive -> BcdsTheme.statusColors.match
+        else -> colors.onSurfaceVariant
+    }
+    Surface(shape = MaterialTheme.shapes.medium, color = color.copy(alpha = 0.10f), modifier = Modifier.fillMaxWidth()) {
+        Text(text, color = color, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+    }
 }

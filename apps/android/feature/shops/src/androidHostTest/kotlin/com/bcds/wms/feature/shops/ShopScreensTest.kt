@@ -27,7 +27,7 @@ class ShopScreensTest {
     val compose = createComposeRule()
 
     private val thursday = Day.of(2026, 12, 10)
-    private val repository = WarehouseRepository(today = { thursday })
+    private val repository = WarehouseRepository(today = { thursday }, initial = testWarehouse(thursday))
 
     private fun scrollTo(text: String) {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(text, substring = true))
@@ -92,12 +92,12 @@ class ShopScreensTest {
     fun `marking an order done moves it into this week's count`() {
         compose.setContent { BcdsTheme { ShopDetailRoute(repository, "harbour", onBack = {}) } }
 
-        scrollTo("Orders (")
-        compose.onNodeWithText("Orders (2 done this week · 2 open)").assertExists()
+        scrollTo("ORDERS")
+        compose.onNodeWithText("2 done this week · 2 open").assertExists()
         scrollTo("Mark done")
         compose.onAllNodesWithText("Mark done").onFirst().performClick()
-        scrollTo("Orders (")
-        compose.onNodeWithText("Orders (3 done this week · 1 open)").assertExists()
+        scrollTo("ORDERS")
+        compose.onNodeWithText("3 done this week · 1 open").assertExists()
     }
 
     @Test
@@ -122,5 +122,15 @@ class ShopScreensTest {
         scrollTo("LBL-50 · Shelf label roll")
         compose.onNodeWithText("LBL-50 · Shelf label roll").assertExists()
         compose.onNodeWithText("Bin E-18 · expected 6 · scanned 0 · left 6").assertExists()
+    }
+
+    @Test
+    fun `last week's orders can be shown`() {
+        compose.setContent { BcdsTheme { ReportsRoute(repository, onBack = {}) } }
+
+        scrollTo("Last week")
+        compose.onNodeWithText("Last week").performClick()
+        scrollTo("Orders done last week")
+        compose.onNodeWithContentDescription("Fri 4 Dec: 5 orders done").assertExists()
     }
 }

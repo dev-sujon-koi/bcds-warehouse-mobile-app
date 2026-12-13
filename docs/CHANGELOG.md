@@ -4,6 +4,19 @@ All notable changes to BCDS WMS. Format: [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+### Professional UI and richer sample data – 2026-12-13
+
+#### Changed
+- New navy and slate theme with consistent type, shapes and outlined cards,
+  and shared components (`core:designsystem`) used by every screen.
+- Redesigned sign-in, Home (grouped menu), Inbound, receipt, Search,
+  Stocktake, Sync, Alerts, Settings, Shops and Reports screens.
+- Reports have a title block (warehouse, reporting week, date), a "Last week"
+  view and thousands separators.
+- Sample data: 8 shops, 43 products, and orders for the two previous weeks
+  and the current week.
+- Settings no longer prints the demo password and MFA hint.
+
 ### Shops and reports – 2026-12-13
 
 #### Added

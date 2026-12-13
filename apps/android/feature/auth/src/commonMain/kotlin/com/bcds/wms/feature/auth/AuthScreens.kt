@@ -1,5 +1,15 @@
 package com.bcds.wms.feature.auth
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warehouse
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,7 +72,7 @@ fun LoginScreen(
         }
         return
     }
-    AuthScaffold(title = "BCDS WMS", subtitle = "Sign in with your work account", modifier = modifier) {
+    AuthScaffold(title = "Welcome back", subtitle = "Sign in with your BCDS work account to continue.", modifier = modifier) {
         state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         OutlinedTextField(
             value = state.email,
@@ -86,7 +96,12 @@ fun LoginScreen(
         )
         ErrorText(state.error)
         SubmitButton("Sign in", enabled = state.canSubmit && !state.lockedOut, loading = state.isLoading, onClick = onSubmit)
-        Text("Demo account  worker@bcds.com.au  ·  warehouse", style = MaterialTheme.typography.bodySmall)
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("DEMO ACCOUNT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("worker@bcds.com.au  ·  warehouse", style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 
@@ -154,19 +169,59 @@ private fun AuthScaffold(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Scaffold(modifier = modifier) { padding ->
+    val colors = MaterialTheme.colorScheme
+    Scaffold(modifier = modifier, containerColor = colors.background) { padding ->
         Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .verticalScroll(rememberScrollState()),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium)
-            content()
+            // Brand band
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.primary)
+                    .padding(top = 56.dp, bottom = 72.dp, start = 24.dp, end = 24.dp),
+            ) {
+                Surface(shape = MaterialTheme.shapes.large, color = colors.onPrimary.copy(alpha = 0.12f), modifier = Modifier.size(64.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Warehouse, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(36.dp))
+                    }
+                }
+                Text("BCDS Solutions", style = MaterialTheme.typography.labelSmall, color = colors.onPrimary.copy(alpha = 0.8f))
+                Text("Warehouse Management System", style = MaterialTheme.typography.titleMedium, color = colors.onPrimary)
+            }
+            // Form card, overlapping the band
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.outlineVariant),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .offset(y = (-44).dp)
+                    .widthIn(max = 480.dp)
+                    .fillMaxWidth(),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.padding(24.dp),
+                ) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.onSurface)
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    content()
+                }
+            }
+            Text(
+                "For authorised BCDS personnel only.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.offset(y = (-28).dp),
+            )
         }
     }
 }
@@ -180,7 +235,12 @@ private fun ErrorText(error: String?) {
 
 @Composable
 private fun SubmitButton(label: String, enabled: Boolean, loading: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("auth_submit")) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("auth_submit"),
+    ) {
         if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(label)
     }
 }

@@ -7,37 +7,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.bcds.wms.core.designsystem.component.BcdsCard
+import com.bcds.wms.core.designsystem.component.BcdsOutlinedButton
+import com.bcds.wms.core.designsystem.component.BcdsScreen
+import com.bcds.wms.core.designsystem.component.InitialsAvatar
+import com.bcds.wms.core.designsystem.component.KeyValueRow
+import com.bcds.wms.core.designsystem.component.ScreenPadding
+import com.bcds.wms.core.designsystem.component.SectionHeader
 import com.bcds.wms.core.data.auth.DemoAuthRepository
 import com.bcds.wms.core.data.auth.UserProfile
 import com.bcds.wms.core.data.session.SessionManager
@@ -66,7 +62,6 @@ class SettingsViewModel(
     fun signOut() = session.signOut()
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsRoute(
     preferences: UserPreferences,
@@ -77,66 +72,40 @@ fun SettingsRoute(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val profile = viewModel.profile
     val shownName = settings.displayName.ifBlank { profile?.fullName ?: "Floor worker" }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Settings")
-                        Text("This account", style = MaterialTheme.typography.bodySmall)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
-        },
-    ) { padding ->
+    BcdsScreen("Settings", "This account and device", onBack) {
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier) {
-                        Text(
-                            shownName.take(1).uppercase(),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Column {
+            BcdsCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    InitialsAvatar(shownName, size = 48.dp)
+                    Column(Modifier.weight(1f)) {
                         Text(shownName, style = MaterialTheme.typography.titleMedium)
                         Text(
                             if (profile?.userId == DemoAuthRepository.PROFILE.userId) DemoAuthRepository.EMAIL else "Work account",
                             style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             "${profile?.role?.name ?: "STANDARD"} · ${profile?.storeName ?: "MAIN"}",
                             style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-            Text("Account", style = MaterialTheme.typography.titleMedium)
+            SectionHeader("Account")
             OutlinedTextField(
                 value = settings.displayName,
                 onValueChange = viewModel::setName,
                 label = { Text("Display name") },
                 placeholder = { Text(profile?.fullName ?: "Floor worker") },
-                supportingText = { Text("Shown on Home. The demo email and password stay fixed.") },
+                supportingText = { Text("Shown on Home.") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+            SectionHeader("Appearance")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
                     FilterChip(
@@ -160,43 +129,39 @@ fun SettingsRoute(
                 checked = settings.highContrast,
                 onChecked = viewModel::setContrast,
             )
-            Text("Scanner", style = MaterialTheme.typography.titleMedium)
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("RFID power")
-                        Text("${settings.rfidPower}")
-                    }
-                    Slider(
-                        value = settings.rfidPower.toFloat(),
-                        onValueChange = { viewModel.setPower(it.toInt()) },
-                        valueRange = 10f..30f,
-                    )
-                }
+            SectionHeader("Scanner")
+            BcdsCard {
+                KeyValueRow("RFID power", "${settings.rfidPower}")
+                Slider(
+                    value = settings.rfidPower.toFloat(),
+                    onValueChange = { viewModel.setPower(it.toInt()) },
+                    valueRange = 10f..30f,
+                )
             }
             SettingSwitch("Scan beep", "Play a sound when a code is accepted.", settings.scanBeep, viewModel::setBeep)
             SettingSwitch("Vibrate", "Vibrate when a code is accepted.", settings.scanVibrate, viewModel::setVibrate)
-            Text("Session", style = MaterialTheme.typography.titleMedium)
+            SectionHeader("Session")
             Text(
-                "This handheld signs you out after 15 minutes with no use. Demo sign-in is ${DemoAuthRepository.EMAIL} / ${DemoAuthRepository.PASSWORD}. Any 6-digit code except ${DemoAuthRepository.REJECTED_CODE} finishes verification.",
+                "This handheld signs you out after 15 minutes with no use.",
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
+            BcdsOutlinedButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
                 Text("  Sign out")
             }
-            Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            Button(onClick = onBack, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) { Text("Done") }
         }
     }
 }
 
 @Composable
 private fun SettingSwitch(title: String, body: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    BcdsCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(body, style = MaterialTheme.typography.bodySmall)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = checked, onCheckedChange = onChecked)
         }

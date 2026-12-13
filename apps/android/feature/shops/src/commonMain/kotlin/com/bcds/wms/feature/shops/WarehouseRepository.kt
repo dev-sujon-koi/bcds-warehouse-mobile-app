@@ -79,68 +79,121 @@ class WarehouseRepository(
     private fun ShopProduct.plusOne() = copy(scanned = scanned + 1)
 }
 
-/** Five shops with products part-way through scanning, and orders around [today]. */
+/**
+ * Sample data for demonstrations: eight shops, their products part-way through
+ * scanning, and orders for the two weeks before [today] and the current week.
+ * The same date always gives the same data.
+ */
 fun demoWarehouse(today: Day): WarehouseState {
-    val shops = listOf(
-        Shop("northside", "Northside Apparel", "Section A · Bays 1-4", "Priya, 0400 111 201"),
-        Shop("harbour", "Harbour Homewares", "Section B · Bays 5-8", "Leo, 0400 111 202"),
-        Shop("citysports", "City Sports", "Section C · Bays 9-12", "Amira, 0400 111 203"),
-        Shop("pantry", "Corner Pantry", "Section D · Bays 13-15", "Tom, 0400 111 204"),
-        Shop("metro", "Metro Stationery", "Section E · Bays 16-18", "Grace, 0400 111 205"),
-    )
+    val shops = mutableListOf<Shop>()
+    val products = mutableListOf<ShopProduct>()
 
-    fun product(shop: String, sku: String, name: String, n: Int, bin: String, expected: Int, scanned: Int) =
-        ShopProduct(
-            shopId = shop,
-            sku = sku,
-            name = name,
-            barcode = "93000000${n.toString().padStart(5, '0')}",
-            epcPrefix = "E280116000${n.toString().padStart(2, '0')}",
-            bin = bin,
-            expected = expected,
-            scanned = scanned,
-        )
-
-    val products = listOf(
-        product("northside", "TEE-NVY-M", "Navy tee, medium", 11, "A-01", 24, 24),
-        product("northside", "TEE-NVY-L", "Navy tee, large", 12, "A-02", 18, 10),
-        product("northside", "JKT-DEN-M", "Denim jacket, medium", 13, "A-03", 12, 0),
-        product("northside", "CAP-BLK", "Black cap", 14, "A-04", 40, 41),
-        product("harbour", "MUG-WHT", "White mug 350ml", 21, "B-05", 60, 60),
-        product("harbour", "TWL-BTH", "Bath towel", 22, "B-06", 30, 12),
-        product("harbour", "PLT-DIN", "Dinner plate", 23, "B-07", 48, 0),
-        product("citysports", "BAL-FTB", "Football size 5", 31, "C-09", 20, 20),
-        product("citysports", "BTL-H2O", "Water bottle 750ml", 32, "C-10", 50, 35),
-        product("citysports", "MAT-YGA", "Yoga mat", 33, "C-11", 15, 15),
-        product("citysports", "SHO-RUN-9", "Running shoe, size 9", 34, "C-12", 16, 4),
-        product("pantry", "RCE-5KG", "Rice 5kg", 41, "D-13", 25, 25),
-        product("pantry", "OIL-2L", "Olive oil 2L", 42, "D-14", 18, 18),
-        product("pantry", "PST-500", "Pasta 500g", 43, "D-15", 80, 52),
-        product("metro", "PEN-BLU", "Blue pen, box of 12", 51, "E-16", 36, 36),
-        product("metro", "NTB-A4", "A4 notebook", 52, "E-17", 45, 20),
-        product("metro", "LBL-50", "Shelf label roll", 53, "E-18", 6, 0),
-    )
-
-    val monday = today.weekStart
-    // Done orders on each day of this week up to today, plus last week's for contrast.
-    val doneOffsets = listOf(
-        "northside" to listOf(0, 1, 2, 4),
-        "harbour" to listOf(0, 3),
-        "citysports" to listOf(1, 2, 2, 5),
-        "pantry" to listOf(0, 1, 3, 4, 6),
-        "metro" to listOf(2, 5),
-    )
-    var next = 7001
-    val orders = buildList {
-        doneOffsets.forEach { (shop, offsets) ->
-            offsets.map { monday + it }.filter { it <= today }.forEach { day ->
-                add(ShopOrder("SO-${next++}", shop, items = 6 + next % 9, placedOn = day - 1, completedOn = day))
-            }
-            add(ShopOrder("SO-${next++}", shop, items = 10, placedOn = monday - 5, completedOn = monday - 3))
+    fun shop(id: String, name: String, section: String, contact: String, bay: String, vararg lines: Line) {
+        shops += Shop(id, name, section, contact)
+        lines.forEachIndexed { index, line ->
+            val n = products.size + 11
+            products += ShopProduct(
+                shopId = id,
+                sku = line.sku,
+                name = line.name,
+                barcode = "93000000${n.toString().padStart(5, '0')}",
+                epcPrefix = "E280116000${n.toString().padStart(2, '0')}",
+                bin = "$bay-${(index + 1).toString().padStart(2, '0')}",
+                expected = line.expected,
+                scanned = line.scanned,
+            )
         }
-        listOf("northside", "harbour", "harbour", "citysports", "metro").forEach { shop ->
-            add(ShopOrder("SO-${next++}", shop, items = 4 + next % 7, placedOn = today))
+    }
+
+    shop(
+        "northside", "Northside Apparel", "Section A · Bays 1-4", "Priya Sharma · 0491 570 006", "A",
+        Line("TEE-NVY-M", "Cotton crew tee, navy, M", 120, 120),
+        Line("TEE-NVY-L", "Cotton crew tee, navy, L", 96, 96),
+        Line("JKT-DEN-M", "Denim jacket, classic, M", 40, 32),
+        Line("CHN-KHK-32", "Slim chino, khaki, 32", 64, 64),
+        Line("HDY-GRY-L", "Pullover hoodie, grey, L", 55, 41),
+        Line("CAP-BLK", "Twill cap, black", 80, 81),
+    )
+    shop(
+        "harbour", "Harbour Homewares", "Section B · Bays 5-8", "Leo Martins · 0491 570 156", "B",
+        Line("MUG-WHT-350", "Stoneware mug, white, 350 ml", 144, 144),
+        Line("PLT-DIN-27", "Dinner plate, 27 cm", 120, 96),
+        Line("TWL-BTH-GRY", "Bath towel, charcoal", 90, 90),
+        Line("PAN-NS-28", "Non-stick frypan, 28 cm", 36, 36),
+        Line("GLS-TMB-6", "Tumbler glass, set of 6", 48, 30),
+        Line("KNF-BLK-5", "Knife block set, 5 piece", 24, 0),
+    )
+    shop(
+        "citysports", "City Sports", "Section C · Bays 9-12", "Amira Haddad · 0491 570 157", "C",
+        Line("BAL-FTB-5", "Match football, size 5", 60, 60),
+        Line("BTL-H2O-750", "Insulated bottle, 750 ml", 150, 132),
+        Line("MAT-YGA-6", "Yoga mat, 6 mm", 72, 72),
+        Line("SHO-RUN-9", "Running shoe, US 9", 45, 45),
+        Line("DMB-HEX-10", "Hex dumbbell, 10 kg", 30, 22),
+        Line("RKT-TNS-PRO", "Tennis racquet, pro", 20, 20),
+    )
+    shop(
+        "pantry", "Corner Pantry", "Section D · Bays 13-15", "Thomas Nguyen · 0491 570 158", "D",
+        Line("RCE-BSM-5KG", "Basmati rice, 5 kg", 100, 100),
+        Line("OIL-OLV-2L", "Extra virgin olive oil, 2 L", 72, 72),
+        Line("PST-PNN-500", "Penne pasta, 500 g", 240, 216),
+        Line("COF-BN-1KG", "Coffee beans, 1 kg", 60, 60),
+        Line("TOM-CAN-400", "Diced tomatoes, 400 g", 288, 288),
+    )
+    shop(
+        "metro", "Metro Stationery", "Section E · Bays 16-18", "Grace Okafor · 0491 570 159", "E",
+        Line("PEN-BLU-12", "Ballpoint pen, blue, box of 12", 160, 160),
+        Line("NTB-A4-120", "A4 notebook, 120 pages", 200, 175),
+        Line("LBL-SHF-50", "Shelf label roll, 50 mm", 60, 60),
+        Line("PPR-A4-500", "Copy paper A4, ream", 180, 180),
+        Line("STP-HVY", "Heavy-duty stapler", 25, 18),
+    )
+    shop(
+        "summit", "Summit Electronics", "Section F · Bays 19-22", "Daniel Reyes · 0491 570 110", "F",
+        Line("HDP-BT-NC", "Wireless headphones", 48, 48),
+        Line("SPK-PRT-20", "Portable speaker, 20 W", 36, 33),
+        Line("CHG-USBC-65", "USB-C charger, 65 W", 120, 120),
+        Line("CBL-HDMI-2M", "HDMI cable, 2 m", 150, 150),
+        Line("MSE-WL-ERG", "Wireless ergonomic mouse", 64, 52),
+    )
+    shop(
+        "greenleaf", "GreenLeaf Pharmacy", "Section G · Bays 23-25", "Hannah Weiss · 0491 570 313", "G",
+        Line("VIT-C-1000", "Vitamin C 1000 mg, 60 tablets", 130, 130),
+        Line("SUN-SPF50", "Sunscreen SPF 50+, 200 ml", 96, 96),
+        Line("SAN-HND-500", "Hand sanitiser, 500 ml", 110, 104),
+        Line("BND-ADH-100", "Adhesive dressings, box of 100", 75, 75),
+        Line("THM-DIG", "Digital thermometer", 40, 40),
+    )
+    shop(
+        "littlesteps", "Little Steps Kids", "Section H · Bays 26-28", "Sofia Rossi · 0491 570 737", "H",
+        Line("TOY-BLK-100", "Building blocks, 100 piece", 54, 54),
+        Line("BKP-KID-BLU", "Children's backpack, blue", 42, 36),
+        Line("PJM-KID-6", "Cotton pyjama set, age 6", 68, 68),
+        Line("BTL-SIP-350", "Sipper bottle, 350 ml", 90, 84),
+        Line("PZL-WD-48", "Wooden puzzle, 48 piece", 33, 33),
+    )
+
+    // Orders completed per weekday, Monday first: busier mid-week, quieter at weekends.
+    val perDay = listOf(14, 17, 19, 16, 21, 11, 8)
+    val ids = shops.map { it.id }
+    var number = 7001
+    val orders = buildList {
+        val first = today.weekStart - 14
+        for (offset in 0..(today.epochDay - first.epochDay)) {
+            val day = first + offset
+            // Each week is a little busier than the one before it.
+            val count = perDay[day.dayOfWeek - 1] - 2 + offset / 7
+            repeat(count) { i ->
+                val shopId = ids[(i * 3 + offset) % ids.size]
+                add(ShopOrder("SO-${number++}", shopId, items = 8 + (i * 7 + offset * 5) % 33, placedOn = day - (1 + i % 2), completedOn = day))
+            }
+        }
+        repeat(18) { i ->
+            val shopId = ids[(i * 5) % ids.size]
+            add(ShopOrder("SO-${number++}", shopId, items = 6 + (i * 11) % 29, placedOn = today - i % 3))
         }
     }
     return WarehouseState(shops, products, orders)
 }
+
+private data class Line(val sku: String, val name: String, val expected: Int, val scanned: Int)

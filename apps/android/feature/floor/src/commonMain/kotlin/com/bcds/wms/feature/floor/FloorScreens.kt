@@ -2,36 +2,48 @@ package com.bcds.wms.feature.floor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bcds.wms.core.designsystem.component.BcdsCard
+import com.bcds.wms.core.designsystem.component.BcdsOutlinedButton
+import com.bcds.wms.core.designsystem.component.BcdsProgressBar
+import com.bcds.wms.core.designsystem.component.BcdsScreen
+import com.bcds.wms.core.designsystem.component.IconBadge
+import com.bcds.wms.core.designsystem.component.KeyValueRow
+import com.bcds.wms.core.designsystem.component.MetricRow
+import com.bcds.wms.core.designsystem.component.PillTone
+import com.bcds.wms.core.designsystem.component.RowDivider
+import com.bcds.wms.core.designsystem.component.ScreenPadding
+import com.bcds.wms.core.designsystem.component.SectionHeader
+import com.bcds.wms.core.designsystem.component.StatusPill
 import com.bcds.wms.core.designsystem.component.VarianceBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,55 +77,59 @@ class FloorViewModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+
+/** Standard list layout for floor screens. */
 @Composable
-private fun FloorScaffold(title: String, subtitle: String, onBack: () -> Unit, content: @Composable () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(title)
-                        Text(subtitle, style = MaterialTheme.typography.bodySmall)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            content()
-        }
+private fun FloorList(content: LazyListScope.() -> Unit) {
+    LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+
+private fun receiptTone(status: String) = when (status) {
+    "Submitted" -> PillTone.Positive
+    "In progress" -> PillTone.Info
+    else -> PillTone.Warning
+}
+
+private fun queueTone(status: String) = when (status) {
+    "conflict", "failed" -> PillTone.Negative
+    "pending" -> PillTone.Warning
+    else -> PillTone.Positive
+}
+
+/** Expected / scanned / left on one line, then the action on the right. */
+@Composable
+private fun ColumnScope.QuantityLine(expected: Int, actual: Int, actualLabel: String, action: @Composable () -> Unit) {
+    RowDivider()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Expected $expected · $actualLabel $actual",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        action()
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboundRoute(repository: FloorRepository, onBack: () -> Unit, onOpenReceipt: (String) -> Unit, viewModel: FloorViewModel = viewModel { FloorViewModel(repository) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FloorScaffold("Inbound", "Pending deliveries", onBack) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    BcdsScreen("Inbound", "Pending deliveries · MAIN", onBack) {
+        FloorList {
+            item { SectionHeader("Deliveries", trailing = "${state.receipts.size} receipts") }
             itemsIndexed(state.receipts) { _, receipt ->
                 val scanned = receipt.lines.sumOf { it.scanned }
                 val expected = receipt.lines.sumOf { it.expected }
-                Card(onClick = { onOpenReceipt(receipt.number) }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(receipt.number, style = MaterialTheme.typography.titleMedium)
-                            Text(receipt.status, color = MaterialTheme.colorScheme.primary)
+                BcdsCard(onClick = { onOpenReceipt(receipt.number) }) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Receipt ${receipt.number}", style = MaterialTheme.typography.titleMedium)
+                            Text(receipt.supplier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(receipt.supplier)
-                        Text("$scanned scanned of $expected expected · MAIN", style = MaterialTheme.typography.bodySmall)
+                        StatusPill(receipt.status, receiptTone(receipt.status))
                     }
+                    BcdsProgressBar(if (expected == 0) 0f else scanned.toFloat() / expected)
+                    Text("$scanned scanned of $expected expected · ${receipt.lines.size} lines · MAIN", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -125,52 +141,65 @@ fun ReceiptRoute(repository: FloorRepository, receiptId: String, onBack: () -> U
     val state by viewModel.state.collectAsStateWithLifecycle()
     val receipt = state.receipts.firstOrNull { it.number == receiptId }
     if (receipt == null) {
-        FloorScaffold("Receipt", receiptId, onBack) { Text("This receipt is not on the device.") }
+        BcdsScreen("Receipt", receiptId, onBack) { Text("This receipt is not on the device.", Modifier.padding(16.dp)) }
         return
     }
     val mismatch = receipt.mismatched()
     val done = receipt.status == "Submitted"
-    FloorScaffold("Receipt $receiptId", receipt.supplier, onBack) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val scanned = receipt.lines.sumOf { it.scanned }
+    val expected = receipt.lines.sumOf { it.expected }
+    BcdsScreen("Receipt $receiptId", receipt.supplier, onBack) {
+        FloorList {
+            item {
+                BcdsCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Goods receipt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        StatusPill(receipt.status, receiptTone(receipt.status))
+                    }
+                    MetricRow(listOf("Lines" to "${receipt.lines.size}", "Expected" to "$expected", "Scanned" to "$scanned"))
+                    BcdsProgressBar(if (expected == 0) 0f else scanned.toFloat() / expected)
+                }
+            }
+            item { SectionHeader("Lines") }
             itemsIndexed(receipt.lines) { index, line ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(line.sku, style = MaterialTheme.typography.titleMedium)
-                                Text(line.description, style = MaterialTheme.typography.bodySmall)
-                            }
-                            VarianceBadge(varianceOf(line.expected, line.scanned))
+                BcdsCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(line.description, style = MaterialTheme.typography.titleMedium)
+                            Text(line.sku, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Expected ${line.expected} · scanned ${line.scanned}")
-                            OutlinedButton(onClick = { viewModel.scan(receiptId, index) }) { Text("+ Scan") }
-                        }
+                        VarianceBadge(varianceOf(line.expected, line.scanned))
+                    }
+                    QuantityLine(line.expected, line.scanned, "scanned") {
+                        BcdsOutlinedButton(onClick = { viewModel.scan(receiptId, index) }, enabled = !done) { Text("+ Scan") }
                     }
                 }
             }
             item {
-                if (done) {
-                    Text("Already submitted. Waiting in the sync queue.")
-                } else if (mismatch) {
-                    OutlinedTextField(
-                        value = receipt.note,
-                        onValueChange = { viewModel.setNote(receiptId, it) },
-                        label = { Text("Exception note") },
-                        modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text("Submit stays off until a note is entered.") },
-                    )
-                } else {
-                    Text("Every line matches. Ready to submit.", color = MaterialTheme.colorScheme.primary)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (done) {
+                        Text("Already submitted. Waiting in the sync queue.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (mismatch) {
+                        OutlinedTextField(
+                            value = receipt.note,
+                            onValueChange = { viewModel.setNote(receiptId, it) },
+                            label = { Text("Exception note") },
+                            modifier = Modifier.fillMaxWidth(),
+                            supportingText = { Text("Submit stays off until a note is entered.") },
+                        )
+                    } else {
+                        Text("Every line matches. Ready to submit.", color = MaterialTheme.colorScheme.primary)
+                    }
+                    Button(
+                        onClick = {
+                            viewModel.submitReceipt(receiptId)
+                            onSubmitted()
+                        },
+                        enabled = !done && (!mismatch || receipt.note.isNotBlank()),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(if (done) "Submitted" else "Submit receipt") }
                 }
-                Button(
-                    onClick = {
-                        viewModel.submitReceipt(receiptId)
-                        onSubmitted()
-                    },
-                    enabled = !done && (!mismatch || receipt.note.isNotBlank()),
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                ) { Text(if (done) "Submitted" else "Submit receipt") }
             }
         }
     }
@@ -179,29 +208,40 @@ fun ReceiptRoute(repository: FloorRepository, receiptId: String, onBack: () -> U
 @Composable
 fun SearchRoute(repository: FloorRepository, onBack: () -> Unit, viewModel: FloorViewModel = viewModel { FloorViewModel(repository) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FloorScaffold("Search", "Find a tag or item", onBack) {
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = viewModel::setQuery,
-            label = { Text("EPC, barcode or SKU") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        Button(onClick = viewModel::locate, modifier = Modifier.fillMaxWidth()) { Text("Locate tag") }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Proximity", style = MaterialTheme.typography.titleMedium)
-                    Text("${state.proximity}")
+    BcdsScreen("Search", "Find a tag or item", onBack) {
+        FloorList {
+            item {
+                BcdsCard {
+                    OutlinedTextField(
+                        value = state.query,
+                        onValueChange = viewModel::setQuery,
+                        label = { Text("EPC, barcode or SKU") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Button(onClick = viewModel::locate, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Locate tag") }
                 }
-                LinearProgressIndicator(progress = { state.proximity / 100f }, modifier = Modifier.fillMaxWidth())
-                Text("0 is no signal. 100 means the tag is under the antenna.", style = MaterialTheme.typography.bodySmall)
             }
-        }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp)) {
-                Text("TEE-NVY-M", style = MaterialTheme.typography.titleMedium)
-                Text("Bin A-14 · on hand 80 · EPC prefix E2801160", style = MaterialTheme.typography.bodySmall)
+            item { SectionHeader("Signal") }
+            item {
+                BcdsCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Proximity", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text("${state.proximity}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    BcdsProgressBar(state.proximity / 100f)
+                    Text("0 is no signal. 100 means the tag is under the antenna.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item { SectionHeader("Item") }
+            item {
+                BcdsCard {
+                    Text("Navy tee, medium", style = MaterialTheme.typography.titleMedium)
+                    KeyValueRow("SKU", "TEE-NVY-M")
+                    KeyValueRow("Bin", "A-14")
+                    KeyValueRow("On hand", "80")
+                    KeyValueRow("EPC prefix", "E2801160")
+                }
             }
         }
     }
@@ -210,29 +250,36 @@ fun SearchRoute(repository: FloorRepository, onBack: () -> Unit, viewModel: Floo
 @Composable
 fun StocktakeRoute(repository: FloorRepository, onBack: () -> Unit, onReview: () -> Unit, viewModel: FloorViewModel = viewModel { FloorViewModel(repository) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FloorScaffold("Stocktake", "MAIN · in progress", onBack) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Unknown tags are ignored. Ignored scans: ${state.ignored}") }
+    val book = state.stock.sumOf { it.expected }
+    val counted = state.stock.sumOf { it.counted }
+    BcdsScreen("Stocktake", "MAIN · in progress", onBack) {
+        FloorList {
+            item {
+                BcdsCard {
+                    MetricRow(listOf("Lines" to "${state.stock.size}", "Book" to "$book", "Counted" to "$counted", "Ignored" to "${state.ignored}"))
+                    Text("Unknown tags are ignored. Ignored scans: ${state.ignored}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item { SectionHeader("Count lines") }
             itemsIndexed(state.stock) { index, line ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(line.sku, style = MaterialTheme.typography.titleMedium)
-                                Text(line.description, style = MaterialTheme.typography.bodySmall)
-                            }
-                            VarianceBadge(varianceOf(line.expected, line.counted))
+                BcdsCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(line.description, style = MaterialTheme.typography.titleMedium)
+                            Text(line.sku, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Book ${line.expected} · counted ${line.counted}")
-                            OutlinedButton(onClick = { viewModel.count(index) }) { Text("+ Count") }
-                        }
+                        VarianceBadge(varianceOf(line.expected, line.counted))
+                    }
+                    QuantityLine(line.expected, line.counted, "counted") {
+                        BcdsOutlinedButton(onClick = { viewModel.count(index) }) { Text("+ Count") }
                     }
                 }
             }
             item {
-                OutlinedButton(onClick = viewModel::ignore, modifier = Modifier.fillMaxWidth()) { Text("Scan unknown item") }
-                Button(onClick = onReview, modifier = Modifier.fillMaxWidth()) { Text("Review variances") }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BcdsOutlinedButton(onClick = viewModel::ignore, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Scan unknown item") }
+                    Button(onClick = onReview, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Review variances") }
+                }
             }
         }
     }
@@ -241,24 +288,28 @@ fun StocktakeRoute(repository: FloorRepository, onBack: () -> Unit, onReview: ()
 @Composable
 fun ReviewRoute(repository: FloorRepository, onBack: () -> Unit, onSubmitted: () -> Unit, viewModel: FloorViewModel = viewModel { FloorViewModel(repository) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FloorScaffold("Variance review", "Expected vs counted", onBack) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    BcdsScreen("Variance review", "Expected vs counted", onBack) {
+        FloorList {
             item {
                 Text(
                     "Red under, green match, purple over. The symbol and the word travel with the colour.",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            itemsIndexed(state.stock) { _, line ->
-                val diff = line.counted - line.expected
-                val signed = if (diff > 0) "+$diff" else "$diff"
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(line.sku, style = MaterialTheme.typography.titleMedium)
-                            Text("Expected ${line.expected} · counted ${line.counted} · $signed", style = MaterialTheme.typography.bodySmall)
+            item {
+                BcdsCard {
+                    state.stock.forEachIndexed { index, line ->
+                        if (index > 0) RowDivider()
+                        val diff = line.counted - line.expected
+                        val signed = if (diff > 0) "+$diff" else "$diff"
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(line.sku, style = MaterialTheme.typography.titleSmall, fontFamily = FontFamily.Monospace)
+                                Text("Expected ${line.expected} · counted ${line.counted} · $signed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            VarianceBadge(varianceOf(line.expected, line.counted))
                         }
-                        VarianceBadge(varianceOf(line.expected, line.counted))
                     }
                 }
             }
@@ -268,7 +319,8 @@ fun ReviewRoute(repository: FloorRepository, onBack: () -> Unit, onSubmitted: ()
                         viewModel.submitStocktake()
                         onSubmitted()
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) { Text("Submit stocktake") }
             }
         }
@@ -278,27 +330,36 @@ fun ReviewRoute(repository: FloorRepository, onBack: () -> Unit, onSubmitted: ()
 @Composable
 fun SyncRoute(repository: FloorRepository, onBack: () -> Unit, viewModel: FloorViewModel = viewModel { FloorViewModel(repository) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FloorScaffold("Sync queue", if (state.online) "Will send when due" else "Offline. Queued on device", onBack) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    BcdsScreen("Sync queue", if (state.online) "Will send when due" else "Offline. Queued on device", onBack) {
+        FloorList {
             item {
-                OutlinedButton(onClick = { viewModel.setOnline(!state.online) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.online) "Go offline" else "Go online and sync")
+                BcdsCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(if (state.online) Icons.Filled.CloudQueue else Icons.Filled.CloudOff)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(if (state.online) "Connected" else "Offline", style = MaterialTheme.typography.titleMedium)
+                            Text("${state.outbox.size} items in the outbox", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        StatusPill(if (state.online) "Online" else "Offline", if (state.online) PillTone.Positive else PillTone.Warning)
+                    }
+                    BcdsOutlinedButton(onClick = { viewModel.setOnline(!state.online) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (state.online) "Go offline" else "Go online and sync")
+                    }
                 }
             }
+            item { SectionHeader("Outbox") }
             itemsIndexed(state.outbox) { _, entry ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(entry.operation, modifier = Modifier.weight(1f))
-                            Text(entry.status, color = MaterialTheme.colorScheme.primary)
-                        }
-                        Text("Queued ${entry.whenLabel} · this device · floor worker", style = MaterialTheme.typography.bodySmall)
-                        if (entry.status == "conflict") {
-                            Text("Server copy changed. Server wins. Review before retry.", color = MaterialTheme.colorScheme.error)
-                        }
-                        if (entry.status == "failed" || entry.status == "conflict") {
-                            OutlinedButton(onClick = { viewModel.retry(entry.id) }, modifier = Modifier.fillMaxWidth()) { Text("Retry now") }
-                        }
+                BcdsCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.operation, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        StatusPill(entry.status.replaceFirstChar { it.uppercase() }, queueTone(entry.status))
+                    }
+                    Text("Queued ${entry.whenLabel} · this device · floor worker", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (entry.status == "conflict") {
+                        Text("Server copy changed. Server wins. Review before retry.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (entry.status == "failed" || entry.status == "conflict") {
+                        BcdsOutlinedButton(onClick = { viewModel.retry(entry.id) }, modifier = Modifier.fillMaxWidth()) { Text("Retry now") }
                     }
                 }
             }
@@ -309,13 +370,17 @@ fun SyncRoute(repository: FloorRepository, onBack: () -> Unit, viewModel: FloorV
 @Composable
 fun AlertsRoute(repository: FloorRepository, onBack: () -> Unit, viewModel: FloorViewModel = viewModel { FloorViewModel(repository) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FloorScaffold("Alerts", "From the server", onBack) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(state.alerts) { _, alert ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(alert.title, style = MaterialTheme.typography.titleMedium)
-                        Text(alert.body, style = MaterialTheme.typography.bodySmall)
+    BcdsScreen("Alerts", "From the server", onBack) {
+        FloorList {
+            item { SectionHeader("Messages", trailing = "${state.alerts.size}") }
+            itemsIndexed(state.alerts) { index, alert ->
+                BcdsCard {
+                    Row(verticalAlignment = Alignment.Top) {
+                        IconBadge(if (index == 0) Icons.Filled.Notifications else Icons.Filled.Info, size = 36.dp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(alert.title, style = MaterialTheme.typography.titleSmall)
+                            Text(alert.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

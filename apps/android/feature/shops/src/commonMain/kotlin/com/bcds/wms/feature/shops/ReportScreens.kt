@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,9 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -37,12 +35,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bcds.wms.core.designsystem.component.BcdsCard
+import com.bcds.wms.core.designsystem.component.BcdsProgressBar
+import com.bcds.wms.core.designsystem.component.BcdsScreen
+import com.bcds.wms.core.designsystem.component.KeyValueRow
+import com.bcds.wms.core.designsystem.component.MetricRow
+import com.bcds.wms.core.designsystem.component.PillTone
+import com.bcds.wms.core.designsystem.component.RowDivider
+import com.bcds.wms.core.designsystem.component.ScreenPadding
+import com.bcds.wms.core.designsystem.component.SectionHeader
+import com.bcds.wms.core.designsystem.component.StatusPill
+import com.bcds.wms.core.designsystem.component.grouped
 
 private val Tabs = listOf("Summary", "Products by shop")
 
 /**
  * Warehouse reports. "Summary" totals every shop and counts orders done each
- * day this week; "Products by shop" lists every product's details per shop.
+ * day of this week or last week; "Products by shop" lists every product's
+ * details per shop.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,20 +64,32 @@ fun ReportsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val summary = remember(state) { state.summary(viewModel.today()) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var weeksBack by rememberSaveable { mutableIntStateOf(0) }
+    val days = remember(state, weeksBack) { state.dailyOrders(summary.today - 7 * weeksBack) }
     val week = summary.week
 
-    ShopsScaffold("Reports", "Week ${week.first().day.label} – ${week.last().day.label}", onBack) {
-        PrimaryTabRow(selectedTabIndex = tab) {
+    BcdsScreen("Reports", "Week ${week.first().day.label} – ${week.last().day.label}", onBack) {
+        PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
             Tabs.forEachIndexed { index, title ->
                 Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
             }
         }
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (tab == 0) {
+                item { ReportHeader("Warehouse Summary Report", summary.today) }
                 item { WarehouseOverviewCard(summary) }
-                item { DailyOrdersCard(summary) }
+                item { SectionHeader("Orders by day") }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = weeksBack == 0, onClick = { weeksBack = 0 }, label = { Text("This week") })
+                        FilterChip(selected = weeksBack == 1, onClick = { weeksBack = 1 }, label = { Text("Last week") })
+                    }
+                }
+                item { DailyOrdersCard(days, summary.today, summary.openOrders, weeksBack) }
+                item { SectionHeader("Shop performance", trailing = "This week") }
                 item { ShopSummaryTable(summary) }
             } else {
+                item { ReportHeader("Product Detail Report", summary.today) }
                 items(summary.shops, key = { it.shop.id }) { shop ->
                     ShopProductsCard(shop, state.productsOf(shop.shop.id))
                 }
@@ -76,53 +98,73 @@ fun ReportsRoute(
     }
 }
 
-/** Orders done each day this week, Monday to Sunday, as bars. */
+/** The title block that heads each report. */
 @Composable
-private fun DailyOrdersCard(summary: WarehouseSummary) {
-    val max = summary.week.maxOf { it.done }.coerceAtLeast(1)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Orders done this week", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "${summary.ordersDoneThisWeek} orders, ${summary.week.sumOf { it.units }} items · " +
-                    "${summary.ordersDoneToday} today · ${summary.openOrders} still open",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            summary.week.forEach { day ->
-                val future = day.day > summary.today
-                val isToday = day.day == summary.today
-                val label = if (isToday) "${day.day.label} (today)" else day.day.label
-                Row(
-                    Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                        contentDescription = "$label: ${if (future) "not yet" else "${day.done} orders done"}"
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun ReportHeader(title: String, today: Day) {
+    BcdsCard {
+        Text("BCDS SOLUTIONS · MAIN WAREHOUSE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        KeyValueRow("Reporting week", "${today.weekStart.label} – ${(today.weekStart + 6).label}")
+        KeyValueRow("Generated", "${today.label} ${today.civil.first}")
+    }
+}
+
+/** Orders done each day of one week, Monday to Sunday, as bars. */
+@Composable
+private fun DailyOrdersCard(days: List<DailyOrders>, today: Day, openOrders: Int, weeksBack: Int) {
+    val max = days.maxOf { it.done }.coerceAtLeast(1)
+    val total = days.sumOf { it.done }
+    BcdsCard {
+        Text(
+            if (weeksBack == 0) "Orders done this week" else "Orders done last week",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        MetricRow(
+            listOf(
+                "Orders" to total.toString(),
+                "Items" to days.sumOf { it.units }.grouped(),
+                "Open now" to openOrders.toString(),
+            ),
+        )
+        RowDivider()
+        days.forEach { day ->
+            val future = day.day > today
+            val isToday = day.day == today
+            val label = if (isToday) "${day.day.label} (today)" else day.day.label
+            Row(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+                    contentDescription = "$label: ${if (future) "not yet" else "${day.done} orders done"}"
+                },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    day.day.label,
+                    modifier = Modifier.width(92.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                )
+                Box(
+                    Modifier.weight(1f).height(16.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
                 ) {
-                    Text(
-                        day.day.label,
-                        modifier = Modifier.width(92.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                    )
-                    Box(Modifier.weight(1f).height(18.dp)) {
-                        if (day.done > 0) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(day.done.toFloat() / max)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.primary),
-                            )
-                        }
+                    if (day.done > 0) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(day.done.toFloat() / max)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
                     }
-                    Text(
-                        if (future) "–" else day.done.toString(),
-                        modifier = Modifier.width(28.dp),
-                        textAlign = TextAlign.End,
-                        fontWeight = FontWeight.Bold,
-                    )
                 }
+                Text(
+                    if (future) "–" else day.done.toString(),
+                    modifier = Modifier.width(28.dp),
+                    textAlign = TextAlign.End,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -131,46 +173,45 @@ private fun DailyOrdersCard(summary: WarehouseSummary) {
 /** One row per shop: products, units scanned and left, orders done. */
 @Composable
 private fun ShopSummaryTable(summary: WarehouseSummary) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("All shops", style = MaterialTheme.typography.titleMedium)
-            TableRow("Shop", "Products", "Scanned", "Left", "Orders", header = true)
-            HorizontalDivider()
-            summary.shops.forEach { shop ->
-                TableRow(
-                    shop.shop.name,
-                    shop.productLines.toString(),
-                    "${shop.scannedUnits}/${shop.expectedUnits}",
-                    shop.leftUnits.toString(),
-                    shop.ordersDoneThisWeek.toString(),
-                )
-            }
-            HorizontalDivider()
+    BcdsCard {
+        Text("All shops", style = MaterialTheme.typography.titleMedium)
+        TableRow("Shop", "SKUs", "Scanned", "Left", "Orders", header = true)
+        RowDivider()
+        summary.shops.forEach { shop ->
             TableRow(
-                "Total",
-                summary.productLines.toString(),
-                "${summary.scannedUnits}/${summary.expectedUnits}",
-                summary.leftUnits.toString(),
-                summary.ordersDoneThisWeek.toString(),
-                header = true,
+                shop.shop.name,
+                shop.productLines.toString(),
+                "${shop.scannedUnits.grouped()}/${shop.expectedUnits.grouped()}",
+                shop.leftUnits.grouped(),
+                shop.ordersDoneThisWeek.toString(),
             )
-            Text(
-                "Orders: done this week. Scanned: units scanned of units expected.",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            RowDivider()
         }
+        TableRow(
+            "Total",
+            summary.productLines.toString(),
+            "${summary.scannedUnits.grouped()}/${summary.expectedUnits.grouped()}",
+            summary.leftUnits.grouped(),
+            summary.ordersDoneThisWeek.toString(),
+            header = true,
+        )
+        Text(
+            "Orders: done this week. Scanned: units scanned of units expected.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
 private fun TableRow(name: String, products: String, scanned: String, left: String, orders: String, header: Boolean = false) {
     val weight = if (header) FontWeight.Bold else FontWeight.Normal
-    val style = MaterialTheme.typography.bodyMedium
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val style = MaterialTheme.typography.bodySmall
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(2.4f), style = style, fontWeight = weight)
-        Text(products, Modifier.weight(1.2f), style = style, fontWeight = weight, textAlign = TextAlign.End)
-        Text(scanned, Modifier.weight(1.4f), style = style, fontWeight = weight, textAlign = TextAlign.End)
-        Text(left, Modifier.weight(0.9f), style = style, fontWeight = weight, textAlign = TextAlign.End)
+        Text(products, Modifier.weight(0.8f), style = style, fontWeight = weight, textAlign = TextAlign.End)
+        Text(scanned, Modifier.weight(1.6f), style = style, fontWeight = weight, textAlign = TextAlign.End)
+        Text(left, Modifier.weight(0.8f), style = style, fontWeight = weight, textAlign = TextAlign.End)
         Text(orders, Modifier.weight(1.1f), style = style, fontWeight = weight, textAlign = TextAlign.End)
     }
 }
@@ -178,33 +219,35 @@ private fun TableRow(name: String, products: String, scanned: String, left: Stri
 /** Every product a shop holds, with expected, scanned and left. */
 @Composable
 private fun ShopProductsCard(shop: ShopSummary, products: List<ShopProduct>) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(shop.shop.name, style = MaterialTheme.typography.titleMedium)
-            Text(
-                "${shop.shop.section} · ${shop.scannedUnits} of ${shop.expectedUnits} units scanned · ${shop.leftUnits} left",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            HorizontalDivider()
-            products.forEach { product ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${product.sku} · ${product.name}", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Bin ${product.bin} · expected ${product.expected} · scanned ${product.scanned} · left ${product.left}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+    BcdsCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(shop.shop.name, style = MaterialTheme.typography.titleMedium)
+                Text(shop.shop.section, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            ProgressPill(shop)
+        }
+        BcdsProgressBar(shop.progress)
+        Text(
+            "${shop.scannedUnits.grouped()} of ${shop.expectedUnits.grouped()} units scanned · ${shop.leftUnits.grouped()} left",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        products.forEach { product ->
+            RowDivider()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text("${product.sku} · ${product.name}", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        when {
-                            product.extra > 0 -> "+${product.extra} extra"
-                            product.complete -> "Done"
-                            product.scanned == 0 -> "Not started"
-                            else -> "${product.left} left"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (product.complete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        "Bin ${product.bin} · expected ${product.expected} · scanned ${product.scanned} · left ${product.left}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                when {
+                    product.extra > 0 -> StatusPill("+${product.extra} extra", PillTone.Accent)
+                    product.complete -> StatusPill("Done", PillTone.Positive)
+                    product.scanned == 0 -> StatusPill("Not started", PillTone.Neutral)
+                    else -> StatusPill("${product.left} left", PillTone.Warning)
                 }
             }
         }

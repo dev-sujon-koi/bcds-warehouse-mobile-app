@@ -67,12 +67,15 @@ fun WarehouseState.summaryOf(shop: Shop, today: Day): ShopSummary {
     )
 }
 
+/** Orders done on each day, Monday to Sunday, of the week that holds [day]. */
+fun WarehouseState.dailyOrders(day: Day): List<DailyOrders> = day.week.map { date ->
+    val done = orders.filter { it.completedOn == date }
+    DailyOrders(date, done.size, done.sumOf { it.items })
+}
+
 /** The warehouse report as of [today]. */
 fun WarehouseState.summary(today: Day): WarehouseSummary = WarehouseSummary(
     today = today,
     shops = shops.map { summaryOf(it, today) },
-    week = today.week.map { day ->
-        val done = orders.filter { it.completedOn == day }
-        DailyOrders(day, done.size, done.sumOf { it.items })
-    },
+    week = dailyOrders(today),
 )

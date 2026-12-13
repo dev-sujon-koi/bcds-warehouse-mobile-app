@@ -7,7 +7,7 @@ class WarehouseRepositoryTest {
 
     /** Thursday: Monday to Thursday of the demo week have orders done. */
     private val thursday = Day.of(2026, 12, 10)
-    private val repository = WarehouseRepository(today = { thursday })
+    private val repository = WarehouseRepository(today = { thursday }, initial = testWarehouse(thursday))
 
     private fun product(shopId: String, sku: String) =
         repository.state.value.products.single { it.shopId == shopId && it.sku == sku }
