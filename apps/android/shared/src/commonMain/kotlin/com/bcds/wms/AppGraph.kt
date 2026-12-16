@@ -1,6 +1,7 @@
 package com.bcds.wms
 
 import com.bcds.wms.core.common.AppConfig
+import com.bcds.wms.core.common.FileExporter
 import com.bcds.wms.core.data.auth.createAuthRepository
 import com.bcds.wms.core.data.session.SessionManager
 import com.bcds.wms.core.data.settings.SettingsStore
@@ -22,12 +23,14 @@ import kotlin.time.TimeSource
  * @param sessionClock a clock that keeps running while the device sleeps,
  *   so the idle sign-out still applies after the screen was off.
  * @param showDebugTools shows the scanner test panel (debug builds only).
+ * @param exporter saves or shares exported reports on this platform.
  */
 class AppGraph(
     val config: AppConfig,
     settingsStore: SettingsStore,
     sessionClock: TimeSource,
     val showDebugTools: Boolean,
+    val exporter: FileExporter = FileExporter.Unavailable,
 ) {
     /** Lives as long as the app, for hardware and sync work. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

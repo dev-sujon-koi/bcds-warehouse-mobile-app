@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.bcds.wms.core.common.ExportResult
+import com.bcds.wms.core.common.FileExporter
 import com.bcds.wms.core.designsystem.theme.BcdsTheme
 import com.bcds.wms.scanner.ScanEvent
 import com.bcds.wms.scanner.ScanType
@@ -132,5 +134,28 @@ class ShopScreensTest {
         compose.onNodeWithText("Last week").performClick()
         scrollTo("Orders done last week")
         compose.onNodeWithContentDescription("Fri 4 Dec: 5 orders done").assertExists()
+    }
+
+    @Test
+    fun `export hands a PDF of the open report to the device`() {
+        val exported = mutableListOf<String>()
+        val exporter = FileExporter { name, bytes ->
+            exported += name
+            assertThat(bytes.size).isGreaterThan(1_000)
+            ExportResult("Saved $name", success = true)
+        }
+        compose.setContent { BcdsTheme { ReportsRoute(repository, onBack = {}, exporter = exporter) } }
+
+        scrollTo("Export as PDF")
+        compose.onNodeWithText("Export as PDF").performClick()
+        // The PDF is built off the main thread.
+        compose.waitUntil(10_000) { exported.size == 1 }
+        compose.onNodeWithText("Saved BCDS_Summary_Report_2026-12-10.pdf").assertExists()
+
+        compose.onNodeWithText("Products by shop").performClick()
+        scrollTo("Export as PDF")
+        compose.onNodeWithText("Export as PDF").performClick()
+        compose.waitUntil(10_000) { exported.size == 2 }
+        assertThat(exported.last()).isEqualTo("BCDS_Product_Report_2026-12-10.pdf")
     }
 }

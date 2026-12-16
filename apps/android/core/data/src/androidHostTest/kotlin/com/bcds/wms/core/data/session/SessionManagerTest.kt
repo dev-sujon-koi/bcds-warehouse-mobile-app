@@ -1,9 +1,6 @@
 package com.bcds.wms.core.data.session
 
 import com.bcds.wms.core.data.auth.AuthRepository
-import com.bcds.wms.core.data.auth.AuthStep
-import com.bcds.wms.core.data.auth.MfaEnrollment
-import com.bcds.wms.core.data.auth.MfaResult
 import com.bcds.wms.core.data.auth.SignInResult
 import com.bcds.wms.core.data.auth.UserProfile
 import com.bcds.wms.core.data.auth.UserRole
@@ -20,18 +17,15 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionManagerTest {
 
-    private val profile = UserProfile("u1", "Sam Worker", UserRole.STANDARD, "MAIN", "Main Warehouse", false)
+    private val profile = UserProfile("u1", "Sam Worker", UserRole.STANDARD, "MAIN", "Main Warehouse")
 
     private class FakeRepo(
-        var restored: AuthStep? = null,
+        var restored: UserProfile? = null,
         var signInResult: SignInResult = SignInResult.NoConnection,
-        var mfaResult: MfaResult = MfaResult.InvalidCode,
     ) : AuthRepository {
         var signOuts = 0
         override suspend fun restoreSession() = restored
         override suspend fun signIn(email: String, password: String) = signInResult
-        override suspend fun startMfaEnrollment() = MfaEnrollment("SECRET", "otpauth://totp/x")
-        override suspend fun verifyMfa(code: String) = mfaResult
         override suspend fun signOut() { signOuts++ }
     }
 
@@ -46,16 +40,8 @@ class SessionManagerTest {
 
     @Test
     fun `restores a saved session`() = runTest {
-        val session = manager(FakeRepo(restored = AuthStep.SignedIn(profile)))
+        val session = manager(FakeRepo(restored = profile))
         assertThat(session.state.value).isEqualTo(SessionState.SignedIn(profile))
-    }
-
-    @Test
-    fun `a half-finished MFA login is not resumed`() = runTest {
-        val repo = FakeRepo(restored = AuthStep.VerifyMfa)
-        val session = manager(repo)
-        assertThat(session.state.value).isEqualTo(SessionState.SignedOut())
-        assertThat(repo.signOuts).isEqualTo(1)
     }
 
     @Test
@@ -66,20 +52,8 @@ class SessionManagerTest {
     }
 
     @Test
-    fun `MFA step comes before Home`() = runTest {
-        val repo = FakeRepo(signInResult = SignInResult.Success(AuthStep.VerifyMfa))
-        val session = manager(repo)
-        session.signIn("a@b.c", "x")
-        assertThat(session.state.value).isEqualTo(SessionState.MfaPending(enroll = false))
-
-        repo.mfaResult = MfaResult.Success(profile)
-        session.verifyMfa("123456")
-        assertThat(session.state.value).isEqualTo(SessionState.SignedIn(profile))
-    }
-
-    @Test
     fun `TC-09 signs out after 15 idle minutes`() = runTest {
-        val repo = FakeRepo(signInResult = SignInResult.Success(AuthStep.SignedIn(profile)))
+        val repo = FakeRepo(signInResult = SignInResult.Success(profile))
         val session = manager(repo)
         session.signIn("a@b.c", "x")
 
@@ -94,7 +68,7 @@ class SessionManagerTest {
 
     @Test
     fun `interaction resets the idle timer`() = runTest {
-        val session = manager(FakeRepo(signInResult = SignInResult.Success(AuthStep.SignedIn(profile))))
+        val session = manager(FakeRepo(signInResult = SignInResult.Success(profile)))
         session.signIn("a@b.c", "x")
 
         advanceTimeBy(10.minutes)
@@ -108,7 +82,7 @@ class SessionManagerTest {
 
     @Test
     fun `user sign-out is recorded as such`() = runTest {
-        val session = manager(FakeRepo(signInResult = SignInResult.Success(AuthStep.SignedIn(profile))))
+        val session = manager(FakeRepo(signInResult = SignInResult.Success(profile)))
         session.signIn("a@b.c", "x")
         session.signOut()
         assertThat(session.state.value).isEqualTo(SessionState.SignedOut(SignOutReason.USER))

@@ -1,9 +1,6 @@
 package com.bcds.wms.feature.auth
 
 import com.bcds.wms.core.data.auth.AuthRepository
-import com.bcds.wms.core.data.auth.AuthStep
-import com.bcds.wms.core.data.auth.MfaEnrollment
-import com.bcds.wms.core.data.auth.MfaResult
 import com.bcds.wms.core.data.auth.SignInResult
 import com.bcds.wms.core.data.auth.UserProfile
 import com.bcds.wms.core.data.auth.UserRole
@@ -26,7 +23,7 @@ import kotlin.time.Duration.Companion.minutes
 class AuthViewModelsTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
-    private val profile = UserProfile("u1", "Sam Worker", UserRole.STANDARD, "MAIN", "Main Warehouse", false)
+    private val profile = UserProfile("u1", "Sam Worker", UserRole.STANDARD, "MAIN", "Main Warehouse")
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -36,11 +33,8 @@ class AuthViewModelsTest {
 
     private class FakeRepo : AuthRepository {
         val signInResults = ArrayDeque<SignInResult>()
-        var mfaResult: MfaResult = MfaResult.InvalidCode
-        override suspend fun restoreSession(): AuthStep? = null
+        override suspend fun restoreSession(): UserProfile? = null
         override suspend fun signIn(email: String, password: String) = signInResults.removeFirst()
-        override suspend fun startMfaEnrollment() = MfaEnrollment("JBSWY3DPEHPK3PXP", "otpauth://totp/x")
-        override suspend fun verifyMfa(code: String) = mfaResult
         override suspend fun signOut() = Unit
     }
 
@@ -65,7 +59,7 @@ class AuthViewModelsTest {
 
     @Test
     fun `TC-01 successful login signs the user in`() = runTest(dispatcher) {
-        val repo = FakeRepo().apply { signInResults += SignInResult.Success(AuthStep.SignedIn(profile)) }
+        val repo = FakeRepo().apply { signInResults += SignInResult.Success(profile) }
         val session = session(repo)
         LoginViewModel(session).enter()
         assertThat(session.state.value).isEqualTo(SessionState.SignedIn(profile))
@@ -99,34 +93,4 @@ class AuthViewModelsTest {
         assertThat(vm.state.value.isLoading).isFalse()
     }
 
-    @Test
-    fun `TC-03 correct MFA code signs in, wrong code is rejected`() = runTest(dispatcher) {
-        val repo = FakeRepo().apply { signInResults += SignInResult.Success(AuthStep.VerifyMfa) }
-        val session = session(repo)
-        LoginViewModel(session).enter()
-        val mfa = MfaViewModel(session)
-        assertThat(mfa.state.value.enroll).isFalse()
-
-        mfa.onCodeChange("12a34567")
-        assertThat(mfa.state.value.code).isEqualTo("123456")
-        mfa.submit()
-        assertThat(mfa.state.value.error).isEqualTo("That code is not correct. Try again.")
-        assertThat(session.state.value).isEqualTo(SessionState.MfaPending(enroll = false))
-
-        repo.mfaResult = MfaResult.Success(profile)
-        mfa.onCodeChange("654321")
-        mfa.submit()
-        assertThat(session.state.value).isEqualTo(SessionState.SignedIn(profile))
-    }
-
-    @Test
-    fun `enrollment shows the secret before a code can be entered`() = runTest(dispatcher) {
-        val repo = FakeRepo().apply { signInResults += SignInResult.Success(AuthStep.EnrollMfa) }
-        val session = session(repo)
-        LoginViewModel(session).enter()
-        val mfa = MfaViewModel(session)
-
-        assertThat(mfa.state.value.enroll).isTrue()
-        assertThat(mfa.state.value.enrollment?.secret).isEqualTo("JBSWY3DPEHPK3PXP")
-    }
 }

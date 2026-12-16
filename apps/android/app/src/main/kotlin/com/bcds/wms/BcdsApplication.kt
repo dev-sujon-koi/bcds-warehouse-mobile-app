@@ -21,6 +21,7 @@ class BcdsApplication : Application() {
             settingsStore = RoomSettingsStore(BcdsDatabase.create(this).settingsDao()),
             sessionClock = ElapsedRealtimeTimeSource,
             showDebugTools = BuildConfig.DEBUG,
+            exporter = DownloadsFileExporter(this),
         )
     }
 }

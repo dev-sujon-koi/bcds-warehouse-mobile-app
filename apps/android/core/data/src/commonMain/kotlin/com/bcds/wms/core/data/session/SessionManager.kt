@@ -1,8 +1,6 @@
 package com.bcds.wms.core.data.session
 
 import com.bcds.wms.core.data.auth.AuthRepository
-import com.bcds.wms.core.data.auth.AuthStep
-import com.bcds.wms.core.data.auth.MfaResult
 import com.bcds.wms.core.data.auth.SignInResult
 import com.bcds.wms.core.data.auth.UserProfile
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +19,6 @@ enum class SignOutReason { USER, IDLE_TIMEOUT }
 sealed interface SessionState {
     data object Restoring : SessionState
     data class SignedOut(val reason: SignOutReason? = null) : SessionState
-    data class MfaPending(val enroll: Boolean) : SessionState
     data class SignedIn(val profile: UserProfile) : SessionState
 }
 
@@ -45,28 +42,16 @@ class SessionManager(
 
     init {
         scope.launch {
-            val step = runCatching { repository.restoreSession() }.getOrNull()
-            // A half-finished MFA login is not resumed: start again from the password.
-            if (step is AuthStep.SignedIn) enter(step) else {
-                if (step != null) runCatching { repository.signOut() }
-                _state.value = SessionState.SignedOut()
-            }
+            val profile = runCatching { repository.restoreSession() }.getOrNull()
+            if (profile != null) enter(profile) else _state.value = SessionState.SignedOut()
         }
     }
 
     suspend fun signIn(email: String, password: String): SignInResult {
         val result = repository.signIn(email.trim(), password)
-        if (result is SignInResult.Success) enter(result.step)
+        if (result is SignInResult.Success) enter(result.profile)
         return result
     }
-
-    suspend fun verifyMfa(code: String): MfaResult {
-        val result = repository.verifyMfa(code.trim())
-        if (result is MfaResult.Success) enter(AuthStep.SignedIn(result.profile))
-        return result
-    }
-
-    suspend fun startMfaEnrollment() = repository.startMfaEnrollment()
 
     suspend fun clearLock() = repository.clearLock()
 
@@ -87,14 +72,10 @@ class SessionManager(
         }
     }
 
-    private fun isActive() = _state.value is SessionState.SignedIn || _state.value is SessionState.MfaPending
+    private fun isActive() = _state.value is SessionState.SignedIn
 
-    private fun enter(step: AuthStep) {
-        _state.value = when (step) {
-            is AuthStep.SignedIn -> SessionState.SignedIn(step.profile)
-            AuthStep.VerifyMfa -> SessionState.MfaPending(enroll = false)
-            AuthStep.EnrollMfa -> SessionState.MfaPending(enroll = true)
-        }
+    private fun enter(profile: UserProfile) {
+        _state.value = SessionState.SignedIn(profile)
         onUserInteraction()
         startIdleWatch()
     }

@@ -19,7 +19,6 @@ import com.bcds.wms.core.data.settings.AccountSettings
 import com.bcds.wms.core.data.settings.ThemeMode
 import com.bcds.wms.core.designsystem.theme.BcdsTheme
 import com.bcds.wms.feature.auth.LoginRoute
-import com.bcds.wms.feature.auth.MfaRoute
 
 /**
  * The whole app on either platform: applies the saved theme, counts touches
@@ -77,7 +76,6 @@ fun BcdsApp(
             CircularProgressIndicator()
         }
         is SessionState.SignedOut -> LoginRoute(graph.sessionManager)
-        is SessionState.MfaPending -> MfaRoute(graph.sessionManager)
         is SessionState.SignedIn -> BcdsNavHost(
             graph = graph,
             profile = session.profile,

@@ -4,6 +4,15 @@ All notable changes to BCDS WMS. Format: [Keep a Changelog](https://keepachangel
 
 ## [Unreleased]
 
+### PDF export; verification code removed – 2026-12-17
+
+#### Added
+- Reports: **Export as PDF** for the warehouse summary and the product detail
+  report. Android saves to Downloads; iPhone opens the share sheet.
+
+#### Removed
+- The 6-digit verification (MFA) step. Sign-in is now email and password.
+
 ### Professional UI and richer sample data – 2026-12-13
 
 #### Changed

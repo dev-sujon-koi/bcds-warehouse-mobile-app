@@ -17,6 +17,7 @@ private val graph: AppGraph by lazy {
         settingsStore = UserDefaultsSettingsStore(),
         sessionClock = WallClockTimeSource,
         showDebugTools = Platform.isDebugBinary,
+        exporter = ShareSheetFileExporter(),
     )
 }
 

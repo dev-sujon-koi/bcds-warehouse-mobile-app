@@ -58,7 +58,7 @@ core/database            Android only: Room database (cache, outbox, settings)
 core/designsystem        Compose theme, status colours, accessible components
 scanner/api              ScannerService interface, ScanEvent, RfidTagAggregator (pure Kotlin)
 scanner/mock             MockScannerService for the emulator and tests (pure Kotlin)
-feature/auth             Login and MFA screens
+feature/auth             Login screen
 feature/home             Home screen
 feature/floor            Inbound, search, stocktake, sync, alerts and settings screens
 feature/shops            Shops in the warehouse, shop details and scanning, summary and product reports
@@ -278,7 +278,7 @@ The runner connects through the session pooler
 
 **Adding a user:** Dashboard > Authentication > Users > Add user. A trigger
 creates their profile in the `MAIN` store. Change `profiles.store_id`,
-`role` or `mfa_required` in the Table Editor.
+`role` in the Table Editor.
 
 **Unlocking a user** after 5 failed logins:
 `update public.login_attempts set failed_count = 0, locked_at = null where email = '<email>';`

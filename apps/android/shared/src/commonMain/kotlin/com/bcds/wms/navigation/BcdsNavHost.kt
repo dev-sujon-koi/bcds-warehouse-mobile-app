@@ -175,7 +175,11 @@ fun BcdsNavHost(
             )
         }
         composable<ReportsDestination> {
-            ReportsRoute(repository = graph.warehouse, onBack = { navController.popBackStack() })
+            ReportsRoute(
+                repository = graph.warehouse,
+                onBack = { navController.popBackStack() },
+                exporter = graph.exporter,
+            )
         }
         composable<SettingsDestination> {
             SettingsRoute(

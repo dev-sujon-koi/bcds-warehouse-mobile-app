@@ -9,6 +9,8 @@ kotlin {
         commonMain.dependencies {
             // Scans from the hardware (or mock) scanner count against a shop's products.
             implementation(project(":scanner:api"))
+            // FileExporter, which saves the PDF reports.
+            implementation(project(":core:common"))
         }
     }
 }

@@ -13,7 +13,7 @@ at the end of milestone **M1 (2026-11-04)**.
 |---|---|---|---|---|
 | TC-01 | Login success | *(M2)* | Home loads with the user's store pre-selected | Unit tests pass (M2); needs a device test against Supabase |
 | TC-02 | Login failure and lockout after 5 attempts | *(M2)* | Error shown on each failure; after 5, "Contact your administrator" | Unit tests pass (M2); needs a device test against Supabase |
-| TC-03 | MFA verification | *(M2)* | Correct code signs in; wrong code is rejected | Unit tests pass (M2); needs a device test against Supabase |
+| TC-03 | MFA verification | Removed 2026-12-17 at the product owner's request: sign-in is email and password only | Not applicable | Removed |
 | TC-04 | RFID de-duplication | `packages/scanner/test/rfid_tag_aggregator_test.dart`: feed the same EPC 101 times (with mixed case), plus 600 reads of 60 tags in one simulated second | Each EPC counted once; 60 unique tags emitted in ≤ 6 UI updates | **Pass** |
 | TC-05 | Goods Receipt blocks mismatched submit without exception note | *(M3)* | Submit disabled with a message until a note is entered | Not yet run (M3) |
 | TC-06 | Stocktake ignores items not in stock on hand | *(M4)* | Scan is ignored and the "ignored" counter goes up | Not yet run (M4) |
@@ -38,6 +38,7 @@ Tests fix "today" to Thursday 10 Dec 2026 so the weekly figures are stable.
 | TC-17 | Orders done day by day this week | Open Reports → Summary | Monday–Sunday bars with orders done per day; future days show "–"; last week's orders excluded | **Pass** |
 | TC-18 | Summary report of all shops | Open Reports → Summary | One row per shop (products, scanned/expected, left, orders this week) and a total row | **Pass** |
 | TC-19 | Product details by shop | Open Reports → Products by shop | Every product per shop with bin, expected, scanned, left and status | **Pass** |
+| TC-21 | Export reports as PDF | Reports → Export as PDF, on each tab | A PDF of that report is saved (Android) or shared (iPhone) | Unit and screen tests pass; needs a device check |
 | TC-20 | Mark an order done | Press "Mark done" on an open order | Order dated today; done-this-week and today counts go up, open count goes down | **Pass** |
 
 ## 2. Supporting tests

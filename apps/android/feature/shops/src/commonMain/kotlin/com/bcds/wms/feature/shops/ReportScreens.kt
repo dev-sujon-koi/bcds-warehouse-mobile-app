@@ -1,10 +1,24 @@
 package com.bcds.wms.feature.shops
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import com.bcds.wms.core.common.ExportResult
+import com.bcds.wms.core.common.FileExporter
+import com.bcds.wms.core.designsystem.component.BcdsOutlinedButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,6 +73,7 @@ private val Tabs = listOf("Summary", "Products by shop")
 fun ReportsRoute(
     repository: WarehouseRepository,
     onBack: () -> Unit,
+    exporter: FileExporter = FileExporter.Unavailable,
     viewModel: ShopsViewModel = viewModel { ShopsViewModel(repository) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -67,6 +82,20 @@ fun ReportsRoute(
     var weeksBack by rememberSaveable { mutableIntStateOf(0) }
     val days = remember(state, weeksBack) { state.dailyOrders(summary.today - 7 * weeksBack) }
     val week = summary.week
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    var exported by remember(tab) { mutableStateOf<ExportResult?>(null) }
+
+    fun export() {
+        exporting = true
+        scope.launch {
+            val report = withContext(Dispatchers.Default) {
+                if (tab == 0) state.summaryPdf(summary.today) else state.productsPdf(summary.today)
+            }
+            exported = exporter.exportPdf(report.fileName, report.bytes)
+            exporting = false
+        }
+    }
 
     BcdsScreen("Reports", "Week ${week.first().day.label} – ${week.last().day.label}", onBack) {
         PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
@@ -77,6 +106,7 @@ fun ReportsRoute(
         LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (tab == 0) {
                 item { ReportHeader("Warehouse Summary Report", summary.today) }
+                item { ExportPanel(exporting, exported, ::export) }
                 item { WarehouseOverviewCard(summary) }
                 item { SectionHeader("Orders by day") }
                 item {
@@ -90,8 +120,38 @@ fun ReportsRoute(
                 item { ShopSummaryTable(summary) }
             } else {
                 item { ReportHeader("Product Detail Report", summary.today) }
+                item { ExportPanel(exporting, exported, ::export) }
                 items(summary.shops, key = { it.shop.id }) { shop ->
                     ShopProductsCard(shop, state.productsOf(shop.shop.id))
+                }
+            }
+        }
+    }
+}
+
+/** The export button and what happened to the last export. */
+@Composable
+private fun ExportPanel(exporting: Boolean, result: ExportResult?, onExport: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = onExport,
+            enabled = !exporting,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) {
+            Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (exporting) "Creating PDF..." else "Export as PDF")
+        }
+        if (result != null) {
+            BcdsCard {
+                Text(
+                    result.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (result.success) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                )
+                result.open?.let { open ->
+                    BcdsOutlinedButton(onClick = open, modifier = Modifier.fillMaxWidth()) { Text("Open PDF") }
                 }
             }
         }
